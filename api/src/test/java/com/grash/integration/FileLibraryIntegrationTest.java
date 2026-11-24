@@ -254,6 +254,20 @@ class FileLibraryIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void entityTypeOnly_returnsEveryDocumentLinkedToThatType() {
+        File woFile = file("rapport.pdf", "pdf", FileType.OTHER, false);
+        File assetFile = file("dtr.pdf", "pdf", FileType.OTHER, false);
+        link(FileEntityType.WORK_ORDER, workOrder("WO A", null, null).getId(), woFile);
+        link(FileEntityType.ASSET, asset("Wózek Jungheinrich", null, null).getId(), assetFile);
+
+        FileLibrarySearchDTO anyWorkOrder = criteria(FileLibraryView.ALL);
+        anyWorkOrder.setEntityType(FileEntityType.WORK_ORDER);
+        assertEquals(Set.of(woFile.getId()), ids(anyWorkOrder, admin));
+        anyWorkOrder.setEntityType(FileEntityType.ASSET);
+        assertEquals(Set.of(assetFile.getId()), ids(anyWorkOrder, admin));
+    }
+
+    @Test
     void locationFilter_includesSubLocationsAndWorkOrdersOnTheLocation() {
         Location site = location("Witosa", null);
         Location hall = location("Witosa Hala Prod", site);

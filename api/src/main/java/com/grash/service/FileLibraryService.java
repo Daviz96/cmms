@@ -190,6 +190,10 @@ public class FileLibraryService {
             }
             return;
         }
+        if (criteria.getEntityType() != null) {
+            // Type only, e.g. "every document attached to a work order".
+            where.and(anyOfTypeClause(criteria.getEntityType()));
+        }
         List<Long> locationIds = null;
         if (criteria.getLocationId() != null) {
             Location location = (Location) loadEntity(FileEntityType.LOCATION, criteria.getLocationId());
@@ -249,6 +253,28 @@ public class FileLibraryService {
         if (!assetIds.isEmpty()) clause += " or " + assetClause(where, assetIds, derived);
         if (derived) clause += " or " + derivedClause("location_id", p);
         return "(" + clause + ")";
+    }
+
+    /** Files linked to at least one entity of the given type (any relation). */
+    static String anyOfTypeClause(FileEntityType type) {
+        return switch (type) {
+            case ASSET -> "(exists (select 1 from t_asset_file_associations x where x.id_file = f.id)"
+                    + " or exists (select 1 from asset e where e.image_id = f.id))";
+            case LOCATION -> "(exists (select 1 from t_location_file_associations x where x.id_file = f.id)"
+                    + " or exists (select 1 from location e where e.image_id = f.id))";
+            case PART -> "(exists (select 1 from t_part_file_associations x where x.id_file = f.id)"
+                    + " or exists (select 1 from part e where e.image_id = f.id))";
+            case WORK_ORDER -> "(exists (select 1 from work_order_files x where x.files_id = f.id)"
+                    + " or exists (select 1 from work_order e where e.image_id = f.id or e.signature_id = f.id)"
+                    + " or exists (select 1 from task t where t.id = f.task_id and t.work_order_id is not null)"
+                    + " or exists (select 1 from comment_files x join comment c on c.id = x.comment_id"
+                    + " where x.files_id = f.id and c.work_order_id is not null))";
+            case REQUEST -> "(exists (select 1 from request_files x where x.files_id = f.id)"
+                    + " or exists (select 1 from request e where e.image_id = f.id or e.audio_description_id = f.id))";
+            case PREVENTIVE_MAINTENANCE -> "(exists (select 1 from preventive_maintenance_files x where x.files_id = f.id)"
+                    + " or exists (select 1 from preventive_maintenance e where e.image_id = f.id)"
+                    + " or exists (select 1 from task t where t.id = f.task_id and t.preventive_maintenance_id is not null))";
+        };
     }
 
     private static String partClause(Where where, long id) {
