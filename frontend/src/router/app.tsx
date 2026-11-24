@@ -66,7 +66,9 @@ const ContractorsSettings = Loader(
   lazy(() => import('../content/own/Settings/Features/Contractors'))
 );
 const ContractorsCustomFields = Loader(
-  lazy(() => import('../content/own/Settings/Features/Contractors/CustomFields'))
+  lazy(
+    () => import('../content/own/Settings/Features/Contractors/CustomFields')
+  )
 );
 const VendorsSettings = Loader(
   lazy(() => import('../content/own/Settings/Features/Vendors'))
@@ -124,6 +126,9 @@ const TimeCategories = Loader(
 );
 const CostCategories = Loader(
   lazy(() => import('../content/own/Categories/Cost'))
+);
+const DocumentCategories = Loader(
+  lazy(() => import('../content/own/Categories/Document'))
 );
 const SubscriptionPlans = Loader(
   lazy(() => import('../content/own/Subscription/Plans'))
@@ -427,6 +432,10 @@ const appRoutes = [
       {
         path: 'part',
         element: <PartCategories />
+      },
+      {
+        path: 'documents',
+        element: <DocumentCategories />
       }
     ]
   },

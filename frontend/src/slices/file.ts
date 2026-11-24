@@ -218,7 +218,8 @@ export const uploadDocuments =
     if (metadata.title) formData.append('title', metadata.title);
     if (metadata.description)
       formData.append('description', metadata.description);
-    if (metadata.category) formData.append('category', metadata.category);
+    if (metadata.categoryId)
+      formData.append('categoryId', String(metadata.categoryId));
     (metadata.links ?? []).forEach((link) =>
       formData.append('links', `${link.entityType}:${link.entityId}`)
     );
@@ -232,7 +233,8 @@ export const editDocument =
       name: string;
       title: string;
       description: string;
-      category: string;
+      /** null clears the category. */
+      categoryId: number | null;
     }
   ): AppThunk =>
   async (dispatch) => {

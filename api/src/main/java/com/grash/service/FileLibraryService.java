@@ -81,7 +81,7 @@ public class FileLibraryService {
             applyView(where, criteria.getView());
         }
         applyQuery(where, criteria.getQuery());
-        applyCategories(where, criteria.getCategories());
+        applyCategories(where, criteria.getCategoryIds(), criteria.isUncategorized());
         applyFormats(where, criteria.getFormats());
         if (criteria.getCreatedBy() != null && !criteria.getCreatedBy().isEmpty()) {
             where.and("f.created_by in (" + where.param(criteria.getCreatedBy()) + ")");
@@ -132,9 +132,14 @@ public class FileLibraryService {
                 + " or unaccent(lower(coalesce(f.description, ''))) like unaccent(" + pattern + "))");
     }
 
-    private static void applyCategories(Where where, List<DocumentCategory> categories) {
-        if (categories == null || categories.isEmpty()) return;
-        where.and("f.category in (" + where.param(categories.stream().map(Enum::name).toList()) + ")");
+    /** Category ids need no tenant check: they only narrow a query already bound to the user's company. */
+    static void applyCategories(Where where, List<Long> categoryIds, boolean uncategorized) {
+        boolean hasIds = categoryIds != null && !categoryIds.isEmpty();
+        if (!hasIds && !uncategorized) return;
+        List<String> alternatives = new ArrayList<>();
+        if (hasIds) alternatives.add("f.document_category_id in (" + where.param(categoryIds) + ")");
+        if (uncategorized) alternatives.add("f.document_category_id is null");
+        where.and("(" + String.join(" or ", alternatives) + ")");
     }
 
     static String extensionRegex(Collection<String> extensions) {

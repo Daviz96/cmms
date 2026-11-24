@@ -6,24 +6,17 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  FormControl,
-  InputLabel,
-  MenuItem,
-  Select,
   Stack,
   TextField,
   Typography
 } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  documentCategories,
-  DocumentCategory,
-  FileLibraryItem
-} from '../../../models/owns/file';
+import { FileLibraryItem } from '../../../models/owns/file';
 import { useDispatch } from '../../../store';
 import { editDocument } from '../../../slices/file';
 import { getErrorMessage } from '../../../utils/api';
+import DocumentCategorySelect from './DocumentCategorySelect';
 
 interface Props {
   file: FileLibraryItem | null;
@@ -31,39 +24,57 @@ interface Props {
   onSaved: () => void;
 }
 
+/** Extension of a file name ("pdf" for "DTR.pdf"), lower case, or '' when there is none. */
+const extensionOf = (name: string): string => {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 && dot < name.length - 1
+    ? name.substring(dot + 1).toLowerCase()
+    : '';
+};
+
 /**
- * Edits the document metadata. The file name is shown but not editable here: the web app never
- * renames files (decision D1), the title is the searchable identifier. The mobile app keeps its rename.
+ * Edits the document: file name, title, category and description. Renaming changes only the name
+ * shown and used for the download; the stored object is not moved, and when the new name has no
+ * extension the download adds the stored one back.
  */
 export default function EditDocumentDialog({ file, onClose, onSaved }: Props) {
   const { t }: { t: any } = useTranslation();
   const dispatch = useDispatch();
+  const [name, setName] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<DocumentCategory | ''>('');
+  const [categoryId, setCategoryId] = useState<number | ''>('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>(null);
 
   useEffect(() => {
     if (file) {
+      setName(file.name ?? '');
       setTitle(file.title ?? '');
       setDescription(file.description ?? '');
-      setCategory(file.category ?? '');
+      setCategoryId(file.category?.id ?? '');
       setError(null);
     }
   }, [file?.id]);
+
+  const trimmedName = name.trim();
+  const storedExtension = file?.extension ?? '';
+  const newExtension = extensionOf(trimmedName);
+  const extensionChanged =
+    !!storedExtension && !!newExtension && newExtension !== storedExtension;
+  const extensionMissing = !!storedExtension && !newExtension;
 
   const save = async () => {
     setSaving(true);
     setError(null);
     try {
-      // Empty strings clear the values server side; the name is sent unchanged.
+      // Empty strings clear title and description server side; null clears the category.
       await dispatch(
         editDocument(file.id, {
-          name: file.name,
+          name: trimmedName,
           title: title.trim(),
           description: description.trim(),
-          category
+          categoryId: categoryId === '' ? null : categoryId
         })
       );
       onSaved();
@@ -74,6 +85,14 @@ export default function EditDocumentDialog({ file, onClose, onSaved }: Props) {
       setSaving(false);
     }
   };
+
+  const nameHelper = !trimmedName
+    ? t('dc_file_name_required')
+    : extensionChanged
+    ? t('dc_file_name_extension_changed', { extension: storedExtension })
+    : extensionMissing
+    ? t('dc_file_name_extension_added', { extension: storedExtension })
+    : t('dc_file_name_helper');
 
   return (
     <Dialog
@@ -92,9 +111,14 @@ export default function EditDocumentDialog({ file, onClose, onSaved }: Props) {
               fullWidth
               size="small"
               label={t('dc_file_name')}
-              value={file.name}
-              helperText={t('dc_file_name_helper')}
-              InputProps={{ readOnly: true }}
+              value={name}
+              error={!trimmedName}
+              helperText={nameHelper}
+              FormHelperTextProps={{
+                sx: extensionChanged ? { color: 'warning.main' } : undefined
+              }}
+              inputProps={{ maxLength: 255 }}
+              onChange={(event) => setName(event.target.value)}
             />
             <TextField
               fullWidth
@@ -105,25 +129,12 @@ export default function EditDocumentDialog({ file, onClose, onSaved }: Props) {
               value={title}
               onChange={(event) => setTitle(event.target.value)}
             />
-            <FormControl fullWidth size="small">
-              <InputLabel>{t('category')}</InputLabel>
-              <Select
-                value={category}
-                label={t('category')}
-                onChange={(event) =>
-                  setCategory(event.target.value as DocumentCategory | '')
-                }
-              >
-                <MenuItem value="">
-                  <em>{t('dc_none')}</em>
-                </MenuItem>
-                {documentCategories.map((c) => (
-                  <MenuItem key={c} value={c}>
-                    {t(`doc_category.${c}`)}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            <DocumentCategorySelect
+              value={categoryId}
+              onChange={setCategoryId}
+              label={t('category')}
+              current={file.category}
+            />
             <TextField
               fullWidth
               multiline
@@ -144,7 +155,7 @@ export default function EditDocumentDialog({ file, onClose, onSaved }: Props) {
         <Button
           variant="contained"
           onClick={save}
-          disabled={saving}
+          disabled={saving || !trimmedName}
           startIcon={saving ? <CircularProgress size={16} /> : undefined}
         >
           {t('save')}

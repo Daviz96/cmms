@@ -221,11 +221,7 @@ export default function FileDetailsDrawer({
           <Stack spacing={1}>
             {file.category && (
               <Box>
-                <Chip
-                  size="small"
-                  color="primary"
-                  label={t(`doc_category.${file.category}`)}
-                />
+                <Chip size="small" color="primary" label={file.category.name} />
               </Box>
             )}
             {file.description && (

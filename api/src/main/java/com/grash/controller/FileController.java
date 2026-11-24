@@ -54,18 +54,18 @@ public class FileController {
                                               @Parameter(description = "Optional task ID to associate files with") @RequestParam(value = "taskId", required = false) Integer taskId,
                                               @Parameter(description = "Optional document title/identifier") @RequestParam(value = "title", required = false) String title,
                                               @Parameter(description = "Optional document description") @RequestParam(value = "description", required = false) String description,
-                                              @Parameter(description = "Optional document category") @RequestParam(value = "category", required = false) String category,
+                                              @Parameter(description = "Optional document category id") @RequestParam(value = "categoryId", required = false) Long categoryId,
                                               @Parameter(description = "Optional links, each as ENTITY_TYPE:id (e.g. ASSET:12)") @RequestParam(value = "links", required = false) List<String> links,
                                               @Parameter(hidden = true) @CurrentUser User user) {
-        FileUploadMetadata metadata = toMetadata(title, description, category, links);
+        FileUploadMetadata metadata = toMetadata(title, description, categoryId, links);
         Collection<File> result = fileService.uploadFiles(filesReq, hidden, fileType, bypass, taskId, metadata, user);
         return result.stream().map(fileMapper::toShowDto).collect(Collectors.toList());
     }
 
-    static FileUploadMetadata toMetadata(String title, String description, String category, List<String> links) {
+    static FileUploadMetadata toMetadata(String title, String description, Long categoryId, List<String> links) {
         boolean noLinks = links == null || links.isEmpty();
         if ((title == null || title.isBlank()) && (description == null || description.isBlank())
-                && (category == null || category.isBlank()) && noLinks) {
+                && categoryId == null && noLinks) {
             return null;
         }
         if (title != null && title.trim().length() > 255)
@@ -73,7 +73,7 @@ public class FileController {
         FileUploadMetadata metadata = new FileUploadMetadata();
         metadata.setTitle(title == null || title.isBlank() ? null : title.trim());
         metadata.setDescription(description == null || description.isBlank() ? null : description.trim());
-        metadata.setCategory(FileService.parseCategory(category));
+        metadata.setCategoryId(categoryId);
         if (!noLinks) {
             for (String link : links) {
                 metadata.getLinks().add(parseLink(link));

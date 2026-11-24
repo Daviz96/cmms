@@ -228,7 +228,7 @@ const locale = {
   feedback_description: 'Dai il tuo feedback',
   required_feedback: 'È richiesto un feedback',
   signature: 'Firma',
-  required_signature: "La firma è obbligatoria",
+  required_signature: 'La firma è obbligatoria',
   close_wo: 'Chiudi ordine di lavoro',
   close: 'Vicino',
   task_update_success: 'Attività aggiornata con successo',
@@ -1043,7 +1043,8 @@ const locale = {
   personal_details_description:
     'Gestisci le informazioni relative ai tuoi dati personali',
   change_password: 'Cambiare la password',
-  delete_account_email_confirmation: "Controlla le tue email per confermare l'eliminazione dell'account",
+  delete_account_email_confirmation:
+    "Controlla le tue email per confermare l'eliminazione dell'account",
   notification_settings: 'Impostazioni delle notifiche',
   notification_settings_description:
     'Gestisci i dettagli relativi alle tue notifiche',
@@ -1381,12 +1382,10 @@ const locale = {
   switch_to_super_user: 'Passa a super amministratore',
   switch_account_description: 'Si prega di scegliere un account per procedere',
   put_location_in_map: 'Inserisci la posizione sulla mappa',
-  confirm_disable_user:
-    'Sei sicuro di voler disattivare {{user}}?',
+  confirm_disable_user: 'Sei sicuro di voler disattivare {{user}}?',
   user_disabled_success: 'Utente disabilitato con successo',
   disable: 'Disabilitare',
-  confirm_enable_user:
-    'Sei sicuro di voler abilitare {{user}}?',
+  confirm_enable_user: 'Sei sicuro di voler abilitare {{user}}?',
   enable: 'Abilita',
   manufacturer: 'Produttore',
   power: 'Energia',
@@ -1882,13 +1881,15 @@ const locale = {
   assets_settings_description:
     'Personalizza le impostazioni relative agli asset come la generazione di codici a barre o il modulo di creazione degli asset.',
   locations_settings_description:
-    'Crea, gestisci e modifica le sedi all\'interno della tua organizzazione.',
+    "Crea, gestisci e modifica le sedi all'interno della tua organizzazione.",
   parts_inventory_settings_description:
-    'Personalizza il modulo e le preferenze dell\'inventario ricambi',
-  meters_settings_description: 'Personalizza il modulo e le preferenze dei contatori',
+    "Personalizza il modulo e le preferenze dell'inventario ricambi",
+  meters_settings_description:
+    'Personalizza il modulo e le preferenze dei contatori',
   vendors_contractors_settings_description:
     'Gestisci appaltatori e fornitori esterni con cui la tua organizzazione lavora',
-  workflows_settings_description: 'Crea e gestisci flussi di lavoro automatizzati',
+  workflows_settings_description:
+    'Crea e gestisci flussi di lavoro automatizzati',
   request_portals_settings_description:
     'Crea, gestisci e modifica tutti i portali di richiesta nella tua organizzazione.',
   set_preferences: 'Imposta preferenze',
@@ -1903,7 +1904,8 @@ const locale = {
   edit_custom_field: 'Modifica campo personalizzato',
   confirm_delete_custom_field:
     'Sei sicuro di voler eliminare questo campo personalizzato?',
-  copy_on_repeat_wo: 'Copia i valori di questo campo negli ordini di lavoro ripetuti',
+  copy_on_repeat_wo:
+    'Copia i valori di questo campo negli ordini di lavoro ripetuti',
   do_not_copy: 'Non copiare',
   enter_options_comma_separated: 'Inserisci le opzioni separate da virgola',
   field_type: 'Tipo di campo',
@@ -1915,13 +1917,15 @@ const locale = {
   single_choice: 'Scelta singola',
   label: 'Etichetta',
   customize_form: 'Personalizza il modulo',
-  type_enter_to_add_option: 'Digita e premi invio per aggiungere un\'opzione',
+  type_enter_to_add_option: "Digita e premi invio per aggiungere un'opzione",
   customers_settings_description:
     'Gestisci appaltatori esterni con cui la tua organizzazione lavora.',
-  vendors_settings_description: 'Personalizza le impostazioni relative ai fornitori',
+  vendors_settings_description:
+    'Personalizza le impostazioni relative ai fornitori',
   view: 'Visualizza',
   view_other: 'Visualizza altro',
-  view_other_hint: '"Visualizza altro" significa visualizzare qualcosa creato da qualcun altro',
+  view_other_hint:
+    '"Visualizza altro" significa visualizzare qualcosa creato da qualcun altro',
   go_to_billing: 'Vai alla fatturazione',
   import_from_spreadsheet: 'Importa da un foglio di calcolo o CSV',
   reset: 'Ripristina',
@@ -1954,28 +1958,27 @@ const locale = {
   no_data: 'Nessun dato',
   hours_left: 'rimasto',
   export_cost_and_time: 'Esporta costi e tempi',
-   export_work_orders: 'Esporta ordini di lavoro',
-   copy_wo: 'Copia ordine di lavoro',
-   copy_pm: 'Copia manutenzione preventiva',
-   copy_pm_description:
-     'Compila i campi sottostanti per copiare una manutenzione preventiva',
-   copy_asset: 'Copia risorsa',
-   copy_asset_description:
-     'Compila i campi sottostanti per copiare questa risorsa',
-   copy_location: 'Copia posizione',
-   copy_location_description:
-     'Compila i campi sottostanti per copiare questa posizione',
-   copy_meter: 'Copia contatore',
-   copy_meter_description:
-     'Compila i campi sottostanti per copiare questo contatore',
-   copy_part: 'Copia parte',
-    copy_part_description:
-      'Compila i campi sottostanti per copiare questa parte',
+  export_work_orders: 'Esporta ordini di lavoro',
+  copy_wo: 'Copia ordine di lavoro',
+  copy_pm: 'Copia manutenzione preventiva',
+  copy_pm_description:
+    'Compila i campi sottostanti per copiare una manutenzione preventiva',
+  copy_asset: 'Copia risorsa',
+  copy_asset_description:
+    'Compila i campi sottostanti per copiare questa risorsa',
+  copy_location: 'Copia posizione',
+  copy_location_description:
+    'Compila i campi sottostanti per copiare questa posizione',
+  copy_meter: 'Copia contatore',
+  copy_meter_description:
+    'Compila i campi sottostanti per copiare questo contatore',
+  copy_part: 'Copia parte',
+  copy_part_description: 'Compila i campi sottostanti per copiare questa parte',
   customize_report_description: 'Cosa dovrebbe essere incluso in questo PDF?',
-  work_order_information: 'Informazioni sull\'ordine di lavoro',
+  work_order_information: "Informazioni sull'ordine di lavoro",
   brand_color: 'Colore del marchio',
   restock_part: 'Rifornisci parte',
-   restock: 'Rifornisci',
+  restock: 'Rifornisci',
   export_part_transactions: 'Esporta transazioni di parti',
   export_parts: 'Esporta parti',
   edit_time: 'Modifica tempo',
@@ -1984,9 +1987,10 @@ const locale = {
   confirm_delete_additional_cost: 'Sei sicuro di voler eliminare questo costo?',
   discard_changes: 'Annulla le modifiche',
   discard_changes_question:
-    "Annullare le modifiche non salvate?\n Se esci ora, perderai le modifiche non salvate",
+    'Annullare le modifiche non salvate?\n Se esci ora, perderai le modifiche non salvate',
   email_contractors: 'Invia email agli appaltatori',
-  email_contractors_description: 'Configura il report e aggiungi un messaggio opzionale da inviare agli appaltatori.',
+  email_contractors_description:
+    'Configura il report e aggiungi un messaggio opzionale da inviare agli appaltatori.',
   custom_message_optional: 'Messaggio personalizzato (opzionale)',
   send_work_order_as_pdf: 'Invia ordine di lavoro come PDF',
   report_sent_success: 'Report inviato con successo',
@@ -2010,8 +2014,10 @@ const locale = {
   dc_asset_category: 'Categoria asset',
   dc_linked_to: 'Collegato a',
   dc_any: 'Qualsiasi',
-  dc_linked_to_hint: 'Scegli un tipo per indicare un elemento specifico (es. un asset o un ordine di lavoro)',
-  dc_include_derived: 'Includi i documenti di ordini di lavoro, richieste e manutenzioni preventive',
+  dc_linked_to_hint:
+    'Scegli un tipo per indicare un elemento specifico (es. un asset o un ordine di lavoro)',
+  dc_include_derived:
+    'Includi i documenti di ordini di lavoro, richieste e manutenzioni preventive',
   dc_include_children: 'Includi sotto-elementi (sotto-asset, sotto-location)',
   dc_document: 'Documento',
   dc_format: 'Formato',
@@ -2022,7 +2028,8 @@ const locale = {
   dc_same_for_all: 'Come per tutti',
   dc_none: 'Nessuna',
   dc_upload_failure: 'Non è stato possibile caricare il file',
-  dc_upload_subtitle: 'Il nome del file resta invariato. Titolo, categoria, descrizione e collegamenti sono facoltativi e rendono il documento più facile da trovare.',
+  dc_upload_subtitle:
+    'I file mantengono il nome originale (si può modificare in seguito). Titolo, categoria, descrizione e collegamenti sono facoltativi e rendono il documento più facile da trovare.',
   dc_drop_files: 'Trascina qui i file o fai clic per sceglierli',
   dc_document_details: 'Dettagli del documento',
   dc_title: 'Titolo / identificativo',
@@ -2031,7 +2038,8 @@ const locale = {
   dc_all_files: 'tutti i file',
   dc_description_placeholder: 'Descrivi brevemente di cosa tratta il documento',
   dc_links: 'Collegamenti',
-  dc_no_links_yet: 'Nessun collegamento – il documento sarà visibile solo in File',
+  dc_no_links_yet:
+    'Nessun collegamento – il documento sarà visibile solo in File',
   dc_entity_type: 'Tipo',
   dc_link: 'Collega',
   dc_link_failure: 'Non è stato possibile modificare il collegamento',
@@ -2041,32 +2049,37 @@ const locale = {
   dc_no_links: 'Nessun collegamento',
   dc_link_success: 'Documento collegato',
   dc_file_name: 'Nome del file',
-  dc_file_name_helper: 'Il nome del file non viene modificato; per la ricerca usa il titolo',
+  dc_file_name_helper:
+    'Nome mostrato e usato per il download; il file salvato non viene modificato',
   dc_save_failure: 'Non è stato possibile salvare le modifiche',
+  dc_file_name_required: 'Il nome del file è obbligatorio',
+  dc_file_name_extension_added:
+    "Al download verrà aggiunta l'estensione .{{extension}}",
+  dc_file_name_extension_changed:
+    'Il file resta in formato .{{extension}} – al download verrà aggiunto .{{extension}}',
+  dc_uncategorized: 'Senza categoria',
+  dc_manage_categories: 'Gestisci categorie',
+  dc_documents_tab: 'Documenti',
+  dc_category_usage: 'Documenti: {{count}}',
+  dc_category_unused: 'Nessun documento – la categoria si può eliminare',
+  dc_category_in_use:
+    'Non eliminabile: la categoria è assegnata a dei documenti ({{count}}). Cambia prima la categoria di quei documenti.',
+  dc_category_delete_in_use:
+    'Una categoria assegnata a dei documenti non può essere eliminata',
+  dc_category_duplicate: 'Esiste già una categoria con questo nome',
+  dc_confirm_delete_category: 'Eliminare questa categoria di documenti?',
   dc_search_failure: 'Non è stato possibile caricare i documenti',
   dc_results: 'Risultati: {{count}}',
   dc_no_photos: 'Nessuna foto',
   dc_tab_documents: 'Documenti',
   dc_tab_photos: 'Foto',
   dc_tab_all: 'Tutti',
-  dc_orphans_hint: 'File nascosti senza alcun collegamento, più vecchi di 24 ore (es. allegati di richieste eliminate). Si possono eliminare in sicurezza.',
+  dc_orphans_hint:
+    'File nascosti senza alcun collegamento, più vecchi di 24 ore (es. allegati di richieste eliminate). Si possono eliminare in sicurezza.',
   dc_no_results_action: 'Modifica o azzera i filtri',
   dc_upload_success: 'File caricati: {{count}}',
   dc_save_success: 'Modifiche salvate',
   dc_all_documents: 'Tutti i documenti',
-  'doc_category.MANUAL': 'Manuale d’uso / DTR',
-  'doc_category.TECHNICAL_DOCUMENTATION': 'Documentazione tecnica / schemi',
-  'doc_category.CE_CERTIFICATE': 'Dichiarazione CE / certificato',
-  'doc_category.UDT': 'Ispezione tecnica (UDT)',
-  'doc_category.INSPECTION_REPORT': 'Verbale di ispezione / misure',
-  'doc_category.SERVICE_REPORT': 'Rapporto di assistenza',
-  'doc_category.WARRANTY_CONTRACT': 'Garanzia / contratto di assistenza',
-  'doc_category.PURCHASE_DOCUMENT': 'Fattura / offerta / ordine',
-  'doc_category.CNC_PROGRAM_BACKUP': 'Programma CNC / backup',
-  'doc_category.IT_CONFIGURATION': 'Configurazione IT / licenza',
-  'doc_category.OHS_SAFETY': 'Sicurezza (BHP) / istruzione di postazione',
-  'doc_category.SAFETY_DATA_SHEET': 'Scheda di sicurezza',
-  'doc_category.OTHER': 'Altro',
   'file_format.PDF': 'PDF',
   'file_format.WORD': 'Word / documento di testo',
   'file_format.EXCEL': 'Excel / CSV',

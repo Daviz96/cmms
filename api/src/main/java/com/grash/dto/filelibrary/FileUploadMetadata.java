@@ -1,6 +1,5 @@
 package com.grash.dto.filelibrary;
 
-import com.grash.model.enums.DocumentCategory;
 import lombok.Data;
 
 import java.util.ArrayList;
@@ -11,6 +10,7 @@ import java.util.List;
 public class FileUploadMetadata {
     private String title;
     private String description;
-    private DocumentCategory category;
+    /** Id of a document category of the user's company. */
+    private Long categoryId;
     private List<FileAssociationRequestDTO> links = new ArrayList<>();
 }

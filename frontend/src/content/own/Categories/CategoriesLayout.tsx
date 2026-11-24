@@ -18,6 +18,7 @@ import {
   ListItemText,
   styled,
   TextField,
+  Tooltip,
   Typography,
   useTheme
 } from '@mui/material';
@@ -38,6 +39,10 @@ import Category from '../../../models/owns/category';
 import { CustomSnackBarContext } from '../../../contexts/CustomSnackBarContext';
 import { PermissionEntity } from '../../../models/owns/role';
 import PermissionErrorMessage from '../components/PermissionErrorMessage';
+import api from '../../../utils/api';
+
+/** Document categories show how many documents use them; one in use cannot be deleted. */
+const DOCUMENT_CATEGORIES = 'document-categories';
 
 const IconButtonWrapper = styled(IconButton)(
   ({ theme }) => `
@@ -89,17 +94,42 @@ function CategoriesLayout(props: CategoriesLayoutProps) {
   const { companySettingsId } = user;
   const [currentCategory, setCurrentCategory] = useState<Category>();
   const { showSnackBar } = useContext(CustomSnackBarContext);
+  const isDocuments = basePath === DOCUMENT_CATEGORIES;
+  // Document categories have longer, descriptive names (e.g. "Deklaracja zgodności CE / certyfikat").
+  const maxNameLength = isDocuments ? 100 : 30;
+  const [usage, setUsage] = useState<{ [id: number]: number }>({});
+  const loadUsage = () => {
+    if (!isDocuments) return;
+    api
+      .get<{ categoryId: number; count: number }[]>(
+        `${DOCUMENT_CATEGORIES}/usage`
+      )
+      .then((rows) =>
+        setUsage(
+          rows.reduce(
+            (acc, row) => ({ ...acc, [row.categoryId]: row.count }),
+            {}
+          )
+        )
+      )
+      .catch(() => setUsage({}));
+  };
 
   const handleDelete = (id: number) => {
     dispatch(deleteCategory(id, basePath))
       .then(onDeleteSuccess)
-      .catch(onDeleteFailure);
+      .catch((err) => {
+        onDeleteFailure(err);
+        loadUsage();
+      });
     setOpenDelete(false);
   };
   useEffect(() => {
     setTitle(t('categories'));
-    if (hasViewPermission(PermissionEntity.CATEGORIES))
+    if (hasViewPermission(PermissionEntity.CATEGORIES)) {
       dispatch(getCategories(basePath));
+      loadUsage();
+    }
   }, []);
 
   const onCreationSuccess = () => {
@@ -107,18 +137,33 @@ function CategoriesLayout(props: CategoriesLayoutProps) {
     showSnackBar(t('category_create_success'), 'success');
   };
   const onCreationFailure = (err) =>
-    showSnackBar(t('category_create_failure'), 'error');
+    showSnackBar(
+      isDocuments && err?.status === 406
+        ? t('dc_category_duplicate')
+        : t('category_create_failure'),
+      'error'
+    );
   const onEditSuccess = () => {
     setOpenUpdateCategoryModal(false);
     showSnackBar(t('changes_saved_success'), 'success');
   };
   const onEditFailure = (err) =>
-    showSnackBar(t('category_edit_failure'), 'error');
+    showSnackBar(
+      isDocuments && err?.status === 406
+        ? t('dc_category_duplicate')
+        : t('category_edit_failure'),
+      'error'
+    );
   const onDeleteSuccess = () => {
     showSnackBar(t('category_delete_success'), 'success');
   };
   const onDeleteFailure = (err) =>
-    showSnackBar(t('category_delete_failure'), 'error');
+    showSnackBar(
+      isDocuments && err?.status === 400
+        ? t('dc_category_delete_in_use')
+        : t('category_delete_failure'),
+      'error'
+    );
 
   const tabs = [
     { value: '', label: t('work_orders') },
@@ -127,7 +172,8 @@ function CategoriesLayout(props: CategoriesLayoutProps) {
     { value: 'time', label: t('timers') },
     { value: 'cost', label: t('costs') },
     { value: 'part', label: t('parts') },
-    { value: 'purchase-order', label: t('purchase_orders') }
+    { value: 'purchase-order', label: t('purchase_orders') },
+    { value: 'documents', label: t('dc_documents_tab') }
   ];
   const renderModal = () => (
     <Dialog
@@ -151,7 +197,10 @@ function CategoriesLayout(props: CategoriesLayoutProps) {
       <Formik
         initialValues={{ name: '', description: null }}
         validationSchema={Yup.object().shape({
-          name: Yup.string().max(30).required(t('required_name'))
+          name: Yup.string()
+            .trim()
+            .max(maxNameLength)
+            .required(t('required_name'))
         })}
         onSubmit={async (
           values,
@@ -264,7 +313,10 @@ function CategoriesLayout(props: CategoriesLayoutProps) {
           description: currentCategory?.description
         }}
         validationSchema={Yup.object().shape({
-          name: Yup.string().max(30).required(t('required_name'))
+          name: Yup.string()
+            .trim()
+            .max(maxNameLength)
+            .required(t('required_name'))
         })}
         onSubmit={async (
           values,
@@ -400,15 +452,29 @@ function CategoriesLayout(props: CategoriesLayoutProps) {
                           </Typography>
                         }
                         secondary={
-                          <Typography
-                            sx={{
-                              display: 'block',
-                              mb: 1
-                            }}
-                            variant="subtitle1"
-                          >
-                            {item.description}
-                          </Typography>
+                          <>
+                            <Typography
+                              sx={{
+                                display: 'block',
+                                mb: 1
+                              }}
+                              variant="subtitle1"
+                            >
+                              {item.description}
+                            </Typography>
+                            {isDocuments && (
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                              >
+                                {usage[item.id]
+                                  ? t('dc_category_usage', {
+                                      count: usage[item.id]
+                                    })
+                                  : t('dc_category_unused')}
+                              </Typography>
+                            )}
+                          </>
                         }
                       />
                       <Box
@@ -459,36 +525,53 @@ function CategoriesLayout(props: CategoriesLayoutProps) {
                             categories[basePath].find(
                               (category) => category.id === item.id
                             )
-                          ) && (
-                            <IconButtonWrapper
-                              onClick={() => {
-                                setCurrentCategory(
-                                  categories[basePath].find(
-                                    (category) => category.id === item.id
-                                  )
-                                );
-                                setOpenDelete(true);
-                              }}
-                              sx={{
-                                ml: 1,
-                                backgroundColor: `${theme.colors.error.lighter}`,
-                                color: `${theme.colors.error.main}`,
-                                transition: `${theme.transitions.create([
-                                  'all'
-                                ])}`,
+                          ) &&
+                            (isDocuments && usage[item.id] > 0 ? (
+                              <Tooltip
+                                title={t('dc_category_in_use', {
+                                  count: usage[item.id]
+                                })}
+                              >
+                                <span>
+                                  <IconButtonWrapper
+                                    disabled
+                                    sx={{ ml: 1 }}
+                                    size="small"
+                                  >
+                                    <ClearTwoToneIcon fontSize="small" />
+                                  </IconButtonWrapper>
+                                </span>
+                              </Tooltip>
+                            ) : (
+                              <IconButtonWrapper
+                                onClick={() => {
+                                  setCurrentCategory(
+                                    categories[basePath].find(
+                                      (category) => category.id === item.id
+                                    )
+                                  );
+                                  setOpenDelete(true);
+                                }}
+                                sx={{
+                                  ml: 1,
+                                  backgroundColor: `${theme.colors.error.lighter}`,
+                                  color: `${theme.colors.error.main}`,
+                                  transition: `${theme.transitions.create([
+                                    'all'
+                                  ])}`,
 
-                                '&:hover': {
-                                  backgroundColor: `${theme.colors.error.main}`,
-                                  color: `${theme.palette.getContrastText(
-                                    theme.colors.error.main
-                                  )}`
-                                }
-                              }}
-                              size="small"
-                            >
-                              <ClearTwoToneIcon fontSize="small" />
-                            </IconButtonWrapper>
-                          )}
+                                  '&:hover': {
+                                    backgroundColor: `${theme.colors.error.main}`,
+                                    color: `${theme.palette.getContrastText(
+                                      theme.colors.error.main
+                                    )}`
+                                  }
+                                }}
+                                size="small"
+                              >
+                                <ClearTwoToneIcon fontSize="small" />
+                              </IconButtonWrapper>
+                            ))}
                         </Box>
                       </Box>
                     </ListItem>
@@ -521,7 +604,11 @@ function CategoriesLayout(props: CategoriesLayoutProps) {
           }}
           onConfirm={() => handleDelete(currentCategory?.id)}
           confirmText={t('to_delete')}
-          question={t('confirm_delete_category')}
+          question={
+            isDocuments
+              ? t('dc_confirm_delete_category')
+              : t('confirm_delete_category')
+          }
         />
       </MultipleTabsLayout>
     );

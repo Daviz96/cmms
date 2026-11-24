@@ -6,6 +6,9 @@ import com.grash.model.*;
 import com.grash.model.enums.*;
 import com.grash.repository.*;
 import com.grash.factory.StorageServiceFactory;
+import com.grash.dto.CategoryPatchDTO;
+import com.grash.dto.documentcategory.DocumentCategoryUsageDTO;
+import com.grash.service.DocumentCategoryService;
 import com.grash.service.FileLibraryService;
 import com.grash.service.StorageService;
 import jakarta.persistence.EntityManager;
@@ -32,6 +35,8 @@ class FileLibraryIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private FileLibraryService fileLibraryService;
+    @Autowired
+    private DocumentCategoryService documentCategoryService;
     @Autowired
     private FileRepository fileRepository;
     @Autowired
@@ -408,5 +413,102 @@ class FileLibraryIntegrationTest extends AbstractIntegrationTest {
         byAsset.setEntityId(notAssigned.getId());
         CustomException filterEx = assertThrows(CustomException.class, () -> ids(byAsset, technician));
         assertEquals(HttpStatus.FORBIDDEN, filterEx.getHttpStatus());
+    }
+
+    // ------------------------------------------------------------------ document categories
+
+    @Test
+    void categoryFilter_byIds_andWithoutCategory() {
+        DocumentCategory manuals = documentCategoryService.create("DTR / instrukcja obsługi", null, admin);
+        DocumentCategory udt = documentCategoryService.create("Dozór techniczny (UDT)", "Wózki, suwnice", admin);
+        File dtr = file("dtr.pdf", "pdf", FileType.OTHER, false);
+        dtr.setCategory(manuals);
+        fileRepository.saveAndFlush(dtr);
+        File protocol = file("protokol.pdf", "pdf", FileType.OTHER, false);
+        protocol.setCategory(udt);
+        fileRepository.saveAndFlush(protocol);
+        File plain = file("plain.pdf", "pdf", FileType.OTHER, false);
+
+        FileLibrarySearchDTO byCategory = criteria(FileLibraryView.ALL);
+        byCategory.setCategoryIds(List.of(manuals.getId()));
+        assertEquals(Set.of(dtr.getId()), ids(byCategory, admin));
+        byCategory.setCategoryIds(List.of(manuals.getId(), udt.getId()));
+        assertEquals(Set.of(dtr.getId(), protocol.getId()), ids(byCategory, admin));
+        byCategory.setUncategorized(true);
+        assertEquals(Set.of(dtr.getId(), protocol.getId(), plain.getId()), ids(byCategory, admin));
+        byCategory.setCategoryIds(List.of());
+        assertEquals(Set.of(plain.getId()), ids(byCategory, admin));
+
+        FileLibraryItemDTO item = fileLibraryService.search(byCategory, admin).getContent().get(0);
+        assertNull(item.getCategory());
+        byCategory.setUncategorized(false);
+        byCategory.setCategoryIds(List.of(udt.getId()));
+        item = fileLibraryService.search(byCategory, admin).getContent().get(0);
+        assertEquals("Dozór techniczny (UDT)", item.getCategory().getName());
+    }
+
+    @Test
+    void category_inUseCannotBeDeleted_renameIsAllowed_freeOneIsDeleted() {
+        DocumentCategory used = documentCategoryService.create("Raport serwisowy", null, admin);
+        DocumentCategory unused = documentCategoryService.create("Karta charakterystyki", null, admin);
+        File report = file("serwis.pdf", "pdf", FileType.OTHER, false);
+        report.setCategory(used);
+        fileRepository.saveAndFlush(report);
+
+        assertEquals(List.of(new DocumentCategoryUsageDTO(used.getId(), 1)), documentCategoryService.usage(admin));
+        CustomException inUse = assertThrows(CustomException.class, () -> documentCategoryService.delete(used));
+        assertEquals(HttpStatus.BAD_REQUEST, inUse.getHttpStatus());
+
+        CategoryPatchDTO rename = new CategoryPatchDTO();
+        rename.setName("Raport serwisowy / protokół naprawy");
+        documentCategoryService.update(used, rename);
+        em.flush();
+        em.clear();
+        assertEquals("Raport serwisowy / protokół naprawy",
+                fileRepository.findById(report.getId()).get().getCategory().getName());
+
+        documentCategoryService.delete(documentCategoryService.getForCompanyOrNotFound(unused.getId(), admin));
+        em.flush();
+        assertTrue(documentCategoryService.findById(unused.getId()).isEmpty());
+    }
+
+    @Test
+    void category_foreignKeyBlocksDeletingAUsedCategory() {
+        DocumentCategory used = documentCategoryService.create("Program CNC", null, admin);
+        File program = file("panel.mpr", "mpr", FileType.OTHER, false);
+        program.setCategory(used);
+        fileRepository.saveAndFlush(program);
+        assertThrows(Exception.class, () -> {
+            em.createNativeQuery("delete from document_category where id = :id")
+                    .setParameter("id", used.getId()).executeUpdate();
+            em.flush();
+        });
+    }
+
+    @Test
+    void category_namesUniquePerCompany_caseInsensitive_andOtherCompaniesAreInvisible() {
+        documentCategoryService.create("BHP & PPOŻ", null, admin);
+        CustomException duplicate = assertThrows(CustomException.class,
+                () -> documentCategoryService.create("  bhp & ppoż ", null, admin));
+        assertEquals(HttpStatus.NOT_ACCEPTABLE, duplicate.getHttpStatus());
+        assertEquals("BHP & PPOŻ", documentCategoryService
+                        .findByCompanySettings(company.getCompanySettings().getId()).iterator().next().getName(),
+                "the ampersand is kept as text, markup is stripped");
+        CustomException blank = assertThrows(CustomException.class,
+                () -> documentCategoryService.create(" <b></b> ", null, admin));
+        assertEquals(HttpStatus.BAD_REQUEST, blank.getHttpStatus());
+
+        CompanySettings otherSettings = companySettingsRepository.save(new CompanySettings());
+        Long foreignId = ((Number) em.createNativeQuery("insert into document_category "
+                        + "(id, created_at, updated_at, name, is_demo, company_settings_id) "
+                        + "values (nextval('document_category_seq'), now(), now(), 'Obca', false, :cs) returning id")
+                .setParameter("cs", otherSettings.getId()).getSingleResult()).longValue();
+        CustomException foreign = assertThrows(CustomException.class,
+                () -> documentCategoryService.getForCompany(foreignId, admin));
+        assertEquals(HttpStatus.BAD_REQUEST, foreign.getHttpStatus());
+        CustomException notFound = assertThrows(CustomException.class,
+                () -> documentCategoryService.getForCompanyOrNotFound(foreignId, admin));
+        assertEquals(HttpStatus.NOT_FOUND, notFound.getHttpStatus());
+        assertEquals(1, documentCategoryService.findByCompanySettings(company.getCompanySettings().getId()).size());
     }
 }

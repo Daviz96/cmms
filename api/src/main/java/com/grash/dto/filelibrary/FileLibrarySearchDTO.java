@@ -1,6 +1,5 @@
 package com.grash.dto.filelibrary;
 
-import com.grash.model.enums.DocumentCategory;
 import com.grash.model.enums.FileEntityType;
 import com.grash.model.enums.FileFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -25,7 +24,11 @@ public class FileLibrarySearchDTO {
     @Schema(description = "Tab: DOCUMENTS (default), PHOTOS or ALL")
     private FileLibraryView view = FileLibraryView.DOCUMENTS;
 
-    private List<DocumentCategory> categories = new ArrayList<>();
+    @Schema(description = "Ids of document categories (any of)")
+    private List<Long> categoryIds = new ArrayList<>();
+
+    @Schema(description = "Also (or only, with no categoryIds) documents without category")
+    private boolean uncategorized;
 
     private List<FileFormat> formats = new ArrayList<>();
 

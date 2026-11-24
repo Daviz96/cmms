@@ -7,11 +7,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  FormControl,
   Grid,
-  InputLabel,
-  MenuItem,
-  Select,
   Stack,
   TextField,
   Typography
@@ -21,10 +17,7 @@ import { useTranslation } from 'react-i18next';
 import FileUpload from '../components/FileUpload';
 import { useDispatch } from '../../../store';
 import { uploadDocuments } from '../../../slices/file';
-import {
-  documentCategories,
-  DocumentCategory
-} from '../../../models/owns/file';
+import DocumentCategorySelect from './DocumentCategorySelect';
 import { getErrorMessage } from '../../../utils/api';
 import LinksEditor, { PendingLink } from './LinksEditor';
 import { formatBytesHint } from './documentCenter';
@@ -39,7 +32,7 @@ interface Props {
 
 interface PerFile {
   title: string;
-  category: DocumentCategory | '';
+  categoryId: number | '';
 }
 
 const CategorySelect = ({
@@ -48,32 +41,19 @@ const CategorySelect = ({
   label,
   allowInherit
 }: {
-  value: DocumentCategory | '';
-  onChange: (value: DocumentCategory | '') => void;
+  value: number | '';
+  onChange: (value: number | '') => void;
   label: string;
   allowInherit?: boolean;
 }) => {
   const { t }: { t: any } = useTranslation();
   return (
-    <FormControl fullWidth size="small">
-      <InputLabel>{label}</InputLabel>
-      <Select
-        value={value}
-        label={label}
-        onChange={(event) =>
-          onChange(event.target.value as DocumentCategory | '')
-        }
-      >
-        <MenuItem value="">
-          <em>{allowInherit ? t('dc_same_for_all') : t('dc_none')}</em>
-        </MenuItem>
-        {documentCategories.map((category) => (
-          <MenuItem key={category} value={category}>
-            {t(`doc_category.${category}`)}
-          </MenuItem>
-        ))}
-      </Select>
-    </FormControl>
+    <DocumentCategorySelect
+      value={value}
+      onChange={onChange}
+      label={label}
+      emptyLabel={allowInherit ? t('dc_same_for_all') : t('dc_none')}
+    />
   );
 };
 
@@ -92,7 +72,7 @@ export default function UploadDocumentsDialog({
   const dispatch = useDispatch();
   const [files, setFiles] = useState<File[]>([]);
   const [perFile, setPerFile] = useState<PerFile[]>([]);
-  const [category, setCategory] = useState<DocumentCategory | ''>('');
+  const [category, setCategory] = useState<number | ''>('');
   const [description, setDescription] = useState('');
   const [links, setLinks] = useState<PendingLink[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -113,7 +93,7 @@ export default function UploadDocumentsDialog({
     setFiles(newFiles);
     setPerFile((previous) =>
       newFiles.map(
-        (_file, index) => previous[index] ?? { title: '', category: '' }
+        (_file, index) => previous[index] ?? { title: '', categoryId: '' }
       )
     );
   };
@@ -129,8 +109,8 @@ export default function UploadDocumentsDialog({
         await dispatch(
           uploadDocuments([files[i]], {
             title: perFile[i]?.title?.trim() || undefined,
-            category:
-              (single ? category : perFile[i]?.category || category) || '',
+            categoryId:
+              (single ? category : perFile[i]?.categoryId || category) || '',
             description: description.trim() || undefined,
             links: links.map(({ entityType, entityId }) => ({
               entityType,
@@ -241,11 +221,11 @@ export default function UploadDocumentsDialog({
                     ) : (
                       <Grid item xs={12} md={3}>
                         <CategorySelect
-                          value={perFile[index]?.category ?? ''}
+                          value={perFile[index]?.categoryId ?? ''}
                           onChange={(value) =>
                             setPerFile(
                               perFile.map((p, i) =>
-                                i === index ? { ...p, category: value } : p
+                                i === index ? { ...p, categoryId: value } : p
                               )
                             )
                           }

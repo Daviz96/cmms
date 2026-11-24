@@ -2,7 +2,6 @@ package com.grash.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.grash.model.*;
-import com.grash.model.enums.DocumentCategory;
 import com.grash.model.enums.FileFormat;
 import com.grash.model.enums.FileType;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -40,7 +39,7 @@ public class FileShowDTO extends AuditShowDTO {
     private String description;
 
     @Schema(description = "Optional document category")
-    private DocumentCategory category;
+    private CategoryMiniDTO category;
 
     @Schema(description = "Lower-case extension of the stored file, derived from the storage path")
     private String extension;

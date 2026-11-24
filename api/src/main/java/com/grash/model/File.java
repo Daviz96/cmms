@@ -2,7 +2,6 @@ package com.grash.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.grash.model.abstracts.CompanyAudit;
-import com.grash.model.enums.DocumentCategory;
 import com.grash.model.enums.FileType;
 import com.grash.model.enums.PermissionEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -49,9 +48,10 @@ public class File extends CompanyAudit {
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    @Schema(description = "Optional document category")
-    @Enumerated(EnumType.STRING)
-    @Column(length = 64)
+    @Schema(description = "Optional document category (managed by the company)")
+    // Eager on purpose: tiny table, and File entities are serialized in a few legacy places (no lazy proxies).
+    @ManyToOne
+    @JoinColumn(name = "document_category_id")
     private DocumentCategory category;
 
     @ManyToOne(fetch = FetchType.LAZY)

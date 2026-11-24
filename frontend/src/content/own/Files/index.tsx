@@ -52,11 +52,13 @@ import useTableState from '../../../hooks/useTableState';
 import AssociationChips from './AssociationChips';
 import FileLibraryFilters, {
   emptyFilters,
+  UNCATEGORIZED,
   LibraryFilters
 } from './FileLibraryFilters';
 import UploadDocumentsDialog from './UploadDocumentsDialog';
 import EditDocumentDialog from './EditDocumentDialog';
 import FileDetailsDrawer from './FileDetailsDrawer';
+import { useDocumentCategories } from './DocumentCategorySelect';
 import { entityTypeLabelKey, formatIcon } from './documentCenter';
 import { PendingLink } from './LinksEditor';
 
@@ -98,6 +100,7 @@ function Files() {
   const { showSnackBar } = useContext(CustomSnackBarContext);
   const dispatch = useDispatch();
   const { library, loadingLibrary } = useSelector((state) => state.files);
+  const { categories: documentCategories } = useDocumentCategories();
   const {
     user,
     hasViewPermission,
@@ -169,7 +172,8 @@ function Files() {
     () => ({
       query: query || undefined,
       view: filters.orphansOnly ? 'ALL' : view,
-      categories: filters.categories,
+      categoryIds: filters.categories.filter((id) => id !== UNCATEGORIZED),
+      uncategorized: filters.categories.includes(UNCATEGORIZED),
       formats: filters.formats,
       createdBy: filters.createdBy.map((u) => u.id),
       createdFrom: toInstant(filters.createdFrom, false),
@@ -258,7 +262,11 @@ function Files() {
   filters.categories.forEach((category) =>
     activeChips.push({
       key: `cat-${category}`,
-      label: t(`doc_category.${category}`),
+      label:
+        category === UNCATEGORIZED
+          ? t('dc_uncategorized')
+          : documentCategories.find((c) => c.id === category)?.name ??
+            `#${category}`,
       onDelete: () =>
         updateFilters({
           ...filters,
@@ -363,7 +371,7 @@ function Files() {
       enableSorting: false,
       cell: (info) =>
         info.getValue() ? (
-          <Chip size="small" label={t(`doc_category.${info.getValue()}`)} />
+          <Chip size="small" label={info.getValue().name} />
         ) : (
           ''
         ),

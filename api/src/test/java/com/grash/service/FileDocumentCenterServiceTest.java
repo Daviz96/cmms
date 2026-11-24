@@ -43,10 +43,14 @@ class FileDocumentCenterServiceTest {
     private RateLimiterService rateLimiterService;
     @Mock
     private FileLibraryService fileLibraryService;
+    @Mock
+    private DocumentCategoryService documentCategoryService;
     @InjectMocks
     private FileService fileService;
 
     private User user;
+    private DocumentCategory manual;
+    private DocumentCategory schematics;
 
     @BeforeEach
     void setUp() {
@@ -69,13 +73,25 @@ class FileDocumentCenterServiceTest {
         when(storageServiceFactory.getStorageService()).thenReturn(storageService);
         when(fileRepository.save(any(File.class))).thenAnswer(i -> i.getArgument(0));
         when(fileRepository.saveAndFlush(any(File.class))).thenAnswer(i -> i.getArgument(0));
+        manual = category(11L, "DTR / instrukcja obsługi");
+        schematics = category(12L, "Dokumentacja techniczna / schematy");
+        when(documentCategoryService.getForCompany(11L, user)).thenReturn(manual);
+        when(documentCategoryService.getForCompany(12L, user)).thenReturn(schematics);
+        when(documentCategoryService.getForCompany(99L, user))
+                .thenThrow(new CustomException("Document category not found", HttpStatus.BAD_REQUEST));
+    }
+
+    private static DocumentCategory category(Long id, String name) {
+        DocumentCategory category = new DocumentCategory(name, null);
+        category.setId(id);
+        return category;
     }
 
     private File existing() {
         File file = new File("dtr.pdf", "company_7/uuid_dtr.pdf", FileType.OTHER, null, false);
         file.setTitle("DTR");
         file.setDescription("opis");
-        file.setCategory(DocumentCategory.MANUAL);
+        file.setCategory(manual);
         when(fileRepository.findById(5L)).thenReturn(Optional.of(file));
         return file;
     }
@@ -91,7 +107,7 @@ class FileDocumentCenterServiceTest {
         assertEquals("nowa nazwa.pdf", file.getName());
         assertEquals("DTR", file.getTitle());
         assertEquals("opis", file.getDescription());
-        assertEquals(DocumentCategory.MANUAL, file.getCategory());
+        assertSame(manual, file.getCategory());
     }
 
     @Test
@@ -101,7 +117,7 @@ class FileDocumentCenterServiceTest {
         dto.setName("dtr.pdf");
         dto.setTitle(" DTR Pressa 01 ");
         dto.setDescription("");
-        dto.setCategory("");
+        dto.setCategoryId(Optional.empty());
 
         fileService.patchFile(5L, dto, user);
 
@@ -111,13 +127,56 @@ class FileDocumentCenterServiceTest {
     }
 
     @Test
-    void patch_invalidCategory_isBadRequest() {
+    void patch_categoryOfAnotherCompanyOrUnknown_isBadRequest() {
         existing();
         FilePatchDTO dto = new FilePatchDTO();
         dto.setName("dtr.pdf");
-        dto.setCategory("NOT_A_CATEGORY");
+        dto.setCategoryId(Optional.of(99L));
         CustomException ex = assertThrows(CustomException.class, () -> fileService.patchFile(5L, dto, user));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
+    }
+
+    @Test
+    void patch_setsCategoryAndRenames() {
+        File file = existing();
+        FilePatchDTO dto = new FilePatchDTO();
+        dto.setName("  Schemat szafy.pdf ");
+        dto.setCategoryId(Optional.of(12L));
+
+        fileService.patchFile(5L, dto, user);
+
+        assertEquals("Schemat szafy.pdf", file.getName());
+        assertSame(schematics, file.getCategory());
+        assertEquals("company_7/uuid_dtr.pdf", file.getPath(), "renaming never moves the stored object");
+    }
+
+    @Test
+    void patch_blankName_isBadRequest() {
+        existing();
+        FilePatchDTO dto = new FilePatchDTO();
+        dto.setName("   ");
+        CustomException ex = assertThrows(CustomException.class, () -> fileService.patchFile(5L, dto, user));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
+    }
+
+    @Test
+    void upload_unknownCategory_failsBeforeTouchingTheStorage() {
+        FileUploadMetadata metadata = new FileUploadMetadata();
+        metadata.setCategoryId(99L);
+        assertThrows(CustomException.class,
+                () -> fileService.uploadFiles(oneFile(), "false", FileType.OTHER, false, null, metadata, user));
+        verify(storageService, never()).upload(any(MultipartFile.class), anyString());
+    }
+
+    @Test
+    void patchDto_categoryId_absentNullAndValueAreDistinguished() throws Exception {
+        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper()
+                .registerModule(new com.fasterxml.jackson.datatype.jdk8.Jdk8Module());
+        assertNull(mapper.readValue("{\"name\":\"a\"}", FilePatchDTO.class).getCategoryId());
+        assertEquals(Optional.empty(),
+                mapper.readValue("{\"name\":\"a\",\"categoryId\":null}", FilePatchDTO.class).getCategoryId());
+        assertEquals(Optional.of(12L),
+                mapper.readValue("{\"name\":\"a\",\"categoryId\":12}", FilePatchDTO.class).getCategoryId());
     }
 
     private MultipartFile[] oneFile() {
@@ -146,7 +205,7 @@ class FileDocumentCenterServiceTest {
         FileUploadMetadata metadata = new FileUploadMetadata();
         metadata.setTitle("Schemat Homag");
         metadata.setDescription("Szafa sterownicza");
-        metadata.setCategory(DocumentCategory.TECHNICAL_DOCUMENTATION);
+        metadata.setCategoryId(12L);
         FileAssociationRequestDTO link = new FileAssociationRequestDTO();
         link.setEntityType(FileEntityType.ASSET);
         link.setEntityId(3L);
@@ -160,7 +219,7 @@ class FileDocumentCenterServiceTest {
         assertEquals("Schemat elektryczny.pdf", saved.getName(), "the file name is never replaced by the title");
         assertEquals("Schemat Homag", saved.getTitle());
         assertEquals("Szafa sterownicza", saved.getDescription());
-        assertEquals(DocumentCategory.TECHNICAL_DOCUMENTATION, saved.getCategory());
+        assertSame(schematics, saved.getCategory());
         verify(fileLibraryService).linkValidated(saved, List.of(link));
     }
 

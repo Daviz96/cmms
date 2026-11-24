@@ -7,6 +7,7 @@ import {
   FormControlLabel,
   Grid,
   InputLabel,
+  Link,
   ListItemText,
   MenuItem,
   OutlinedInput,
@@ -16,14 +17,16 @@ import {
   Typography
 } from '@mui/material';
 import { useEffect, useMemo } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from '../../../store';
 import { getLocationsMini } from '../../../slices/location';
 import { getCategories } from '../../../slices/category';
 import { getUsersMini } from '../../../slices/user';
+import useAuth from '../../../hooks/useAuth';
+import { PermissionEntity } from '../../../models/owns/role';
+import { useDocumentCategories } from './DocumentCategorySelect';
 import {
-  documentCategories,
-  DocumentCategory,
   fileEntityTypes,
   FileEntityType,
   FileFormat,
@@ -45,7 +48,8 @@ export interface LibraryFilters {
   entity: EntityOption | null;
   includeDerived: boolean;
   includeChildren: boolean;
-  categories: DocumentCategory[];
+  /** Document category ids; UNCATEGORIZED stands for "without category". */
+  categories: number[];
   formats: FileFormat[];
   createdBy: NamedOption[];
   createdFrom: string;
@@ -53,6 +57,8 @@ export interface LibraryFilters {
   unlinkedOnly: boolean;
   orphansOnly: boolean;
 }
+
+export const UNCATEGORIZED = 0;
 
 export const emptyFilters: LibraryFilters = {
   location: null,
@@ -107,6 +113,12 @@ export default function FileLibraryFilters({
   const { categories } = useSelector((state) => state.categories);
   const { usersMini } = useSelector((state) => state.users);
   const assetCategories = categories['asset-categories'] ?? [];
+  const { categories: documentCategories } = useDocumentCategories();
+  const { hasViewPermission } = useAuth();
+  const categoryName = (id: number) =>
+    id === UNCATEGORIZED
+      ? t('dc_uncategorized')
+      : documentCategories.find((c) => c.id === id)?.name ?? `#${id}`;
 
   useEffect(() => {
     dispatch(getLocationsMini());
@@ -282,23 +294,39 @@ export default function FileLibraryFilters({
               multiple
               value={filters.categories}
               onChange={(event) =>
-                set({ categories: event.target.value as DocumentCategory[] })
+                set({ categories: event.target.value as number[] })
               }
               input={<OutlinedInput label={t('category')} />}
               renderValue={(selected) =>
-                (selected as DocumentCategory[])
-                  .map((c) => t(`doc_category.${c}`))
-                  .join(', ')
+                (selected as number[]).map(categoryName).join(', ')
               }
             >
+              <MenuItem value={UNCATEGORIZED}>
+                <Checkbox
+                  checked={filters.categories.includes(UNCATEGORIZED)}
+                />
+                <ListItemText primary={<em>{t('dc_uncategorized')}</em>} />
+              </MenuItem>
               {documentCategories.map((category) => (
-                <MenuItem key={category} value={category}>
-                  <Checkbox checked={filters.categories.includes(category)} />
-                  <ListItemText primary={t(`doc_category.${category}`)} />
+                <MenuItem key={category.id} value={category.id}>
+                  <Checkbox
+                    checked={filters.categories.includes(category.id)}
+                  />
+                  <ListItemText primary={category.name} />
                 </MenuItem>
               ))}
             </Select>
           </FormControl>
+          {hasViewPermission(PermissionEntity.CATEGORIES) && (
+            <Link
+              component={RouterLink}
+              to="/app/categories/documents"
+              variant="caption"
+              sx={{ display: 'inline-block', mt: 0.5, ml: 0.5 }}
+            >
+              {t('dc_manage_categories')}
+            </Link>
+          )}
         </Grid>
         <Grid item xs={12} md={3}>
           <FormControl fullWidth size="small">

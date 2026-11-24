@@ -2,23 +2,13 @@ import { Audit } from './audit';
 
 export type FileType = 'IMAGE' | 'OTHER';
 
-/** Document center (Pliki) category. Labels: `doc_category.<VALUE>`. */
-export const documentCategories = [
-  'MANUAL',
-  'TECHNICAL_DOCUMENTATION',
-  'CE_CERTIFICATE',
-  'UDT',
-  'INSPECTION_REPORT',
-  'SERVICE_REPORT',
-  'WARRANTY_CONTRACT',
-  'PURCHASE_DOCUMENT',
-  'CNC_PROGRAM_BACKUP',
-  'IT_CONFIGURATION',
-  'OHS_SAFETY',
-  'SAFETY_DATA_SHEET',
-  'OTHER'
-] as const;
-export type DocumentCategory = typeof documentCategories[number];
+/** Document category, managed by the company in Kategorie > Dokumenty (`/document-categories`). */
+export interface DocumentCategory {
+  id: number;
+  name: string;
+  description?: string;
+}
+export const DOCUMENT_CATEGORIES_PATH = 'document-categories';
 
 /** Format groups, derived server side from the stored extension. Labels: `file_format.<VALUE>`. */
 export const fileFormats = [
@@ -71,7 +61,7 @@ export default interface File extends Audit {
   downloadUrl?: string;
   title?: string;
   description?: string;
-  category?: DocumentCategory;
+  category?: { id: number; name: string } | null;
   extension?: string;
   format?: FileFormat;
 }
@@ -86,7 +76,9 @@ export type FileLibraryView = 'DOCUMENTS' | 'PHOTOS' | 'ALL';
 export interface FileLibraryCriteria {
   query?: string;
   view: FileLibraryView;
-  categories?: DocumentCategory[];
+  categoryIds?: number[];
+  /** Documents without category (alone, or together with categoryIds). */
+  uncategorized?: boolean;
   formats?: FileFormat[];
   createdBy?: number[];
   createdFrom?: string;
@@ -108,7 +100,7 @@ export interface FileLibraryCriteria {
 export interface FileUploadMetadata {
   title?: string;
   description?: string;
-  category?: DocumentCategory | '';
+  categoryId?: number | '';
   links?: { entityType: FileEntityType; entityId: number }[];
 }
 export interface FileMiniDTO {
