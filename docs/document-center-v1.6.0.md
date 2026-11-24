@@ -208,3 +208,9 @@ milestone: push del branch, merge su `self-hosted`, tag `self-hosted-v1.6.0`, pu
 `self-hosted-v1.6.0` + `latest`, aggiornamento delle due righe `image:` del compose di produzione.
 Deploy: la migrazione parte da sola all'avvio del backend (Liquibase 815 → 819 changeset); dopo lo swap
 `restart nginx` come sempre.
+
+**Da non dimenticare nel deploy: `nginx.conf`.** L'anteprima PDF del pannello carica il file in un iframe `blob:`.
+La CSP del proxy aveva `frame-src 'self' …` senza `blob:`, quindi Chrome mostrava "This content is blocked".
+Ora `frame-src 'self' blob: …`, verificato in Chromium: con la CSP vecchia c'è la violazione `frame-src blob`, con
+quella nuova il visualizzatore PDF si apre. `nginx.conf` **non** è nell'immagine: è montato dalla cartella di
+deploy, quindi va copiato sul server prima del `restart nginx`.
