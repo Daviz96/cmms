@@ -1,7 +1,14 @@
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createSlice } from '@reduxjs/toolkit';
 import type { AppThunk } from 'src/store';
-import File, { FileType } from '../models/owns/file';
+import File, {
+  FileAssociation,
+  FileEntityType,
+  FileLibraryCriteria,
+  FileLibraryItem,
+  FileType,
+  FileUploadMetadata
+} from '../models/owns/file';
 import api, { authHeader } from '../utils/api';
 import { getInitialPage, Page, SearchCriteria } from '../models/owns/page';
 import { revertAll } from 'src/utils/redux';
@@ -14,12 +21,16 @@ interface FileState {
   files: Page<File>;
   singleFile: File;
   loadingGet: boolean;
+  library: Page<FileLibraryItem>;
+  loadingLibrary: boolean;
 }
 
 const initialState: FileState = {
   files: getInitialPage<File>(),
   singleFile: null,
-  loadingGet: false
+  loadingGet: false,
+  library: getInitialPage<FileLibraryItem>(),
+  loadingLibrary: false
 };
 
 const slice = createSlice({
@@ -62,8 +73,33 @@ const slice = createSlice({
     },
     deleteFile(state: FileState, action: PayloadAction<{ id: number }>) {
       const { id } = action.payload;
-      const fileIndex = state.files.content.findIndex((file) => file.id === id);
-      state.files.content.splice(fileIndex, 1);
+      state.files.content = state.files.content.filter(
+        (file) => file.id !== id
+      );
+      state.library.content = state.library.content.filter(
+        (file) => file.id !== id
+      );
+    },
+    getLibrary(
+      state: FileState,
+      action: PayloadAction<{ library: Page<FileLibraryItem> }>
+    ) {
+      state.library = action.payload.library;
+    },
+    setLoadingLibrary(
+      state: FileState,
+      action: PayloadAction<{ loading: boolean }>
+    ) {
+      state.loadingLibrary = action.payload.loading;
+    },
+    updateLibraryItem(
+      state: FileState,
+      action: PayloadAction<{ id: number; changes: Partial<FileLibraryItem> }>
+    ) {
+      const { id, changes } = action.payload;
+      state.library.content = state.library.content.map((file) =>
+        file.id === id ? { ...file, ...changes } : file
+      );
     },
     setLoadingGet(
       state: FileState,
@@ -149,6 +185,92 @@ export const deleteFile =
       dispatch(slice.actions.deleteFile({ id }));
     }
   };
+/** Document center search (POST /files/library/search). */
+export const getFileLibrary =
+  (criteria: FileLibraryCriteria): AppThunk =>
+  async (dispatch) => {
+    try {
+      dispatch(slice.actions.setLoadingLibrary({ loading: true }));
+      const library = await api.post<Page<FileLibraryItem>>(
+        `${basePath}/library/search`,
+        criteria
+      );
+      dispatch(slice.actions.getLibrary({ library }));
+    } finally {
+      dispatch(slice.actions.setLoadingLibrary({ loading: false }));
+    }
+  };
+
+/**
+ * Upload with optional document metadata and links. The metadata applies to every file of the
+ * request, so the document center sends one request per file.
+ */
+export const uploadDocuments =
+  (files: any[], metadata: FileUploadMetadata): AppThunk =>
+  async () => {
+    const formData = new FormData();
+    const headers = authHeader(false);
+    delete headers['Content-Type'];
+    files.forEach((file) => formData.append('files', file));
+    const isImage = files.every((file) => file.type?.startsWith('image/'));
+    formData.append('type', isImage ? 'IMAGE' : 'OTHER');
+    formData.append('hidden', 'false');
+    if (metadata.title) formData.append('title', metadata.title);
+    if (metadata.description)
+      formData.append('description', metadata.description);
+    if (metadata.category) formData.append('category', metadata.category);
+    (metadata.links ?? []).forEach((link) =>
+      formData.append('links', `${link.entityType}:${link.entityId}`)
+    );
+    return api.post<File[]>(`${basePath}/upload`, formData, { headers }, true);
+  };
+
+export const editDocument =
+  (
+    id: number,
+    values: {
+      name: string;
+      title: string;
+      description: string;
+      category: string;
+    }
+  ): AppThunk =>
+  async (dispatch) => {
+    const file = await api.patch<File>(`${basePath}/${id}`, values);
+    dispatch(slice.actions.updateLibraryItem({ id, changes: file }));
+    return file;
+  };
+
+export const getFileAssociations =
+  (id: number): AppThunk =>
+  async () =>
+    api.get<FileAssociation[]>(`${basePath}/${id}/associations`);
+
+export const addFileAssociation =
+  (id: number, entityType: FileEntityType, entityId: number): AppThunk =>
+  async (dispatch) => {
+    const associations = await api.post<FileAssociation[]>(
+      `${basePath}/${id}/associations`,
+      { entityType, entityId }
+    );
+    dispatch(
+      slice.actions.updateLibraryItem({ id, changes: { associations } })
+    );
+    return associations;
+  };
+
+export const removeFileAssociation =
+  (id: number, entityType: FileEntityType, entityId: number): AppThunk =>
+  async (dispatch) => {
+    const associations = await api.deletes<FileAssociation[]>(
+      `${basePath}/${id}/associations/${entityType}/${entityId}`
+    );
+    dispatch(
+      slice.actions.updateLibraryItem({ id, changes: { associations } })
+    );
+    return associations;
+  };
+
 export const clearSingleFile = (): AppThunk => async (dispatch) => {
   dispatch(slice.actions.clearSingleFile({}));
 };
