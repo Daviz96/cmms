@@ -66,8 +66,11 @@ public final class PdfReportUtils {
         String name = file.getName() != null ? file.getName().toLowerCase(Locale.ROOT) : "";
         String extension = name.substring(name.lastIndexOf('.') + 1)
                 .toLowerCase(Locale.ROOT);
+        // The storage path keeps the original extension even when the file is renamed (e.g. from the
+        // mobile app), so a renamed image is still recognised (study R3).
+        String pathExtension = com.grash.model.enums.FileFormat.extensionOf(file.getPath());
 
-        boolean isImage = IMAGE_EXTENSIONS.contains(extension);
+        boolean isImage = IMAGE_EXTENSIONS.contains(extension) || IMAGE_EXTENSIONS.contains(pathExtension);
 
         if (!isImage) {
             return null;

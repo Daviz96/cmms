@@ -3,8 +3,10 @@ package com.grash.mapper;
 import com.grash.dto.FileMiniDTO;
 import com.grash.dto.FileShowDTO;
 import com.grash.dto.FileThumbnailDTO;
+import com.grash.dto.filelibrary.FileLibraryItemDTO;
 import com.grash.factory.StorageServiceFactory;
 import com.grash.model.File;
+import com.grash.model.enums.FileFormat;
 import com.grash.model.enums.FileType;
 import com.grash.repository.FileRepository;
 import com.grash.service.StorageService;
@@ -36,10 +38,20 @@ public abstract class FileMapper {
 
     public abstract FileShowDTO toShowDto(File model);
 
+    @Mappings({
+            @Mapping(target = "associations", ignore = true),
+            @Mapping(target = "createdByName", ignore = true)
+    })
+    public abstract FileLibraryItemDTO toLibraryItemDto(File model);
+
+    // void (not FileShowDTO) so MapStruct also applies it to subclasses such as FileLibraryItemDTO.
     @AfterMapping
-    protected FileShowDTO toShowDto(File model, @MappingTarget FileShowDTO target) {
+    protected void toShowDto(File model, @MappingTarget FileShowDTO target) {
         target.setUrl(getSignedUrl(model));
-        return target;
+        target.setDownloadUrl(storageServiceFactory.getStorageService().generateDownloadUrl(model, expirationInMinutes));
+        String extension = FileFormat.extensionOf(model.getPath());
+        target.setExtension(extension);
+        target.setFormat(FileFormat.fromExtension(extension));
     }
 
     @AfterMapping

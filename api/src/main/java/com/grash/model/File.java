@@ -2,6 +2,7 @@ package com.grash.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.grash.model.abstracts.CompanyAudit;
+import com.grash.model.enums.DocumentCategory;
 import com.grash.model.enums.FileType;
 import com.grash.model.enums.PermissionEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -12,6 +13,7 @@ import org.hibernate.annotations.OnDeleteAction;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +40,19 @@ public class File extends CompanyAudit {
 
     @Schema(description = "Storage path of the thumbnail image")
     private String thumbnailPath;
+
+    @Schema(description = "Optional document title/identifier used to find the document; does not rename the file")
+    @Size(max = 255)
+    private String title;
+
+    @Schema(description = "Optional free-text description of the document")
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Schema(description = "Optional document category")
+    @Enumerated(EnumType.STRING)
+    @Column(length = 64)
+    private DocumentCategory category;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @OnDelete(action = OnDeleteAction.CASCADE)

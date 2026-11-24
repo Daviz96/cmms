@@ -4,6 +4,8 @@ import com.grash.advancedsearch.FilterField;
 import com.grash.advancedsearch.SearchCriteria;
 import com.grash.advancedsearch.SpecificationBuilder;
 import com.grash.dto.FilePatchDTO;
+import com.grash.dto.filelibrary.FileAssociationRequestDTO;
+import com.grash.dto.filelibrary.FileUploadMetadata;
 import com.grash.dto.license.LicenseEntitlement;
 import com.grash.exception.CustomException;
 import com.grash.factory.StorageServiceFactory;
@@ -22,11 +24,14 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -39,6 +44,7 @@ public class FileService {
     private final LicenseService licenseService;
     private final RequestPortalService requestPortalService;
     private final RateLimiterService rateLimiterService;
+    private final FileLibraryService fileLibraryService;
 
     public File create(File file) {
         return fileRepository.save(file);
@@ -93,6 +99,22 @@ public class FileService {
     @Transactional
     public Collection<File> uploadFiles(MultipartFile[] filesReq, String hidden, FileType fileType,
                                         Boolean bypass, Integer taskId, User user) {
+        return uploadFiles(filesReq, hidden, fileType, bypass, taskId, null, user);
+    }
+
+    /**
+     * Upload, optionally with document-center metadata and links (study §20/§23). Order:
+     * <ol>
+     *     <li>gates (licence, rate limit, permission) and full validation of metadata and links: an error
+     *     here has no side effect;</li>
+     *     <li>storage upload of every file;</li>
+     *     <li>DB rows (file + links) in this transaction;</li>
+     *     <li>on rollback the uploaded objects are removed from the storage (compensation).</li>
+     * </ol>
+     */
+    @Transactional
+    public Collection<File> uploadFiles(MultipartFile[] filesReq, String hidden, FileType fileType,
+                                        Boolean bypass, Integer taskId, FileUploadMetadata metadata, User user) {
         if (!licenseService.hasEntitlement(LicenseEntitlement.FILE_ATTACHMENTS))
             throw new CustomException("You need a license to add a file", HttpStatus.FORBIDDEN);
         boolean isBypass = Boolean.TRUE.equals(bypass);
@@ -101,22 +123,47 @@ public class FileService {
         }
         if (isBypass || (user.getRole().getCreatePermissions().contains(PermissionEntity.FILES) &&
                 user.getCompany().getSubscription().getSubscriptionPlan().getFeatures().contains(PlanFeatures.FILE))) {
+            List<FileAssociationRequestDTO> links = metadata == null || metadata.getLinks().isEmpty()
+                    ? List.of() : fileLibraryService.validateLinks(metadata.getLinks(), user);
+            Task task = null;
+            if (taskId != null) {
+                Optional<Task> optionalTask = taskRepository.findById(taskId.longValue());
+                if (optionalTask.isPresent()) {
+                    task = optionalTask.get();
+                }
+            }
+            List<String> uploadedPaths = new ArrayList<>();
+            registerStorageCompensation(uploadedPaths);
             Collection<File> result = new ArrayList<>();
-            Arrays.asList(filesReq).forEach(fileReq -> {
+            for (MultipartFile fileReq : filesReq) {
                 String filePath = storageServiceFactory.getStorageService().upload(fileReq,
                         "company " + user.getCompany().getId());
-                Task task = null;
-                if (taskId != null) {
-                    Optional<Task> optionalTask = taskRepository.findById(taskId.longValue());
-                    if (optionalTask.isPresent()) {
-                        task = optionalTask.get();
-                    }
+                uploadedPaths.add(filePath);
+                File file = new File(fileReq.getOriginalFilename(), filePath, fileType, task, "true".equals(hidden));
+                if (metadata != null) {
+                    file.setTitle(metadata.getTitle());
+                    file.setDescription(metadata.getDescription());
+                    file.setCategory(metadata.getCategory());
                 }
-                result.add(create(new File(fileReq.getOriginalFilename(), filePath, fileType, task,
-                        hidden.equals("true"))));
-            });
+                File saved = links.isEmpty() ? create(file) : fileRepository.saveAndFlush(file);
+                if (!links.isEmpty()) fileLibraryService.linkValidated(saved, links);
+                result.add(saved);
+            }
             return result;
         } else throw new CustomException("Access Denied", HttpStatus.FORBIDDEN);
+    }
+
+    /** Removes the objects uploaded by this transaction if it rolls back (best effort, logged). */
+    private void registerStorageCompensation(List<String> uploadedPaths) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) return;
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) {
+                    uploadedPaths.forEach(FileService.this::deleteStorageObjectQuietly);
+                }
+            }
+        });
     }
 
     @Transactional
@@ -177,9 +224,26 @@ public class FileService {
             File savedFile = optionalFile.get();
             if (savedFile.canBeEditedBy(user)) {
                 savedFile.setName(file.getName());
+                // Document metadata: null = unchanged (older clients send only the name), "" = clear.
+                if (file.getTitle() != null) savedFile.setTitle(blankToNull(file.getTitle()));
+                if (file.getDescription() != null) savedFile.setDescription(blankToNull(file.getDescription()));
+                if (file.getCategory() != null) savedFile.setCategory(parseCategory(file.getCategory()));
                 return update(savedFile);
             } else throw new CustomException("Forbidden", HttpStatus.FORBIDDEN);
         } else throw new CustomException("File not found", HttpStatus.NOT_FOUND);
+    }
+
+    static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    public static DocumentCategory parseCategory(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return DocumentCategory.valueOf(value.trim());
+        } catch (IllegalArgumentException e) {
+            throw new CustomException("Invalid document category", HttpStatus.BAD_REQUEST);
+        }
     }
 
     @Transactional

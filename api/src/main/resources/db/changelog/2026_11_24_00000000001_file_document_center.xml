@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Document center (Pliki): optional document metadata on `file` + indexes used by the file library
+  search (direct and derived associations). All changes are additive and reversible.
+-->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <changeSet id="2026_11_24_00000000001_file_document_metadata" author="self-hosted">
+        <addColumn tableName="file">
+            <column name="title" type="varchar(255)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="description" type="text">
+                <constraints nullable="true"/>
+            </column>
+            <column name="category" type="varchar(64)">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="file" columnName="category"/>
+            <dropColumn tableName="file" columnName="description"/>
+            <dropColumn tableName="file" columnName="title"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="2026_11_24_00000000002_file_library_indexes" author="self-hosted">
+        <createIndex tableName="file" indexName="idx_file_company_created_at">
+            <column name="company_id"/>
+            <column name="created_at"/>
+        </createIndex>
+        <createIndex tableName="work_order_files" indexName="idx_work_order_files_files_id">
+            <column name="files_id"/>
+        </createIndex>
+        <createIndex tableName="work_order_files" indexName="idx_work_order_files_work_order_id">
+            <column name="work_order_id"/>
+        </createIndex>
+        <createIndex tableName="request_files" indexName="idx_request_files_files_id">
+            <column name="files_id"/>
+        </createIndex>
+        <createIndex tableName="request_files" indexName="idx_request_files_request_id">
+            <column name="request_id"/>
+        </createIndex>
+        <createIndex tableName="preventive_maintenance_files" indexName="idx_pm_files_files_id">
+            <column name="files_id"/>
+        </createIndex>
+        <createIndex tableName="work_order" indexName="idx_work_order_asset_id">
+            <column name="asset_id"/>
+        </createIndex>
+        <createIndex tableName="work_order" indexName="idx_work_order_location_id">
+            <column name="location_id"/>
+        </createIndex>
+        <createIndex tableName="request" indexName="idx_request_asset_id">
+            <column name="asset_id"/>
+        </createIndex>
+        <createIndex tableName="request" indexName="idx_request_location_id">
+            <column name="location_id"/>
+        </createIndex>
+        <rollback>
+            <dropIndex tableName="request" indexName="idx_request_location_id"/>
+            <dropIndex tableName="request" indexName="idx_request_asset_id"/>
+            <dropIndex tableName="work_order" indexName="idx_work_order_location_id"/>
+            <dropIndex tableName="work_order" indexName="idx_work_order_asset_id"/>
+            <dropIndex tableName="preventive_maintenance_files" indexName="idx_pm_files_files_id"/>
+            <dropIndex tableName="request_files" indexName="idx_request_files_request_id"/>
+            <dropIndex tableName="request_files" indexName="idx_request_files_files_id"/>
+            <dropIndex tableName="work_order_files" indexName="idx_work_order_files_work_order_id"/>
+            <dropIndex tableName="work_order_files" indexName="idx_work_order_files_files_id"/>
+            <dropIndex tableName="file" indexName="idx_file_company_created_at"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
