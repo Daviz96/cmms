@@ -142,7 +142,7 @@ export default function FileDetailsDrawer({
             </IconButton>
           </Box>
 
-          <Stack direction="row" spacing={1} flexWrap="wrap">
+          <Box display="flex" flexWrap="wrap" gap={1}>
             <Button
               variant="contained"
               startIcon={<DownloadTwoToneIcon />}
@@ -178,7 +178,7 @@ export default function FileDetailsDrawer({
                 {t('to_delete')}
               </Button>
             )}
-          </Stack>
+          </Box>
 
           {isImage && (
             <Box
@@ -206,7 +206,7 @@ export default function FileDetailsDrawer({
               ) : blobUrl ? (
                 <iframe
                   title={file.name}
-                  src={blobUrl}
+                  src={`${blobUrl}#view=FitH`}
                   style={{ width: '100%', height: '100%', border: 0 }}
                 />
               ) : (
@@ -286,6 +286,7 @@ export default function FileDetailsDrawer({
                   label: a.label ?? ''
                 }))}
               showList={false}
+              compact
               disabled={busy}
               onRemove={() => {}}
               onAdd={(link) =>

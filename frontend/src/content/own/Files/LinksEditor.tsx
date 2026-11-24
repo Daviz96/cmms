@@ -29,6 +29,8 @@ interface Props {
   disabled?: boolean;
   /** false when the caller already shows the current links. */
   showList?: boolean;
+  /** Narrow container (details drawer): the grid breakpoints follow the viewport, not the container. */
+  compact?: boolean;
 }
 
 /** Links chosen before saving (upload dialog): chips + "entity type → entity" picker. */
@@ -37,7 +39,8 @@ export default function LinksEditor({
   onAdd,
   onRemove,
   disabled,
-  showList = true
+  showList = true,
+  compact = false
 }: Props) {
   const { t }: { t: any } = useTranslation();
   const [entityType, setEntityType] = useState<FileEntityType>('ASSET');
@@ -63,7 +66,7 @@ export default function LinksEditor({
         </Box>
       )}
       <Grid container spacing={1} alignItems="center">
-        <Grid item xs={12} md={4}>
+        <Grid item xs={compact ? 5 : 12} md={compact ? 5 : 4}>
           <FormControl fullWidth size="small">
             <InputLabel>{t('dc_entity_type')}</InputLabel>
             <Select
@@ -86,7 +89,7 @@ export default function LinksEditor({
             </Select>
           </FormControl>
         </Grid>
-        <Grid item xs={12} md={6}>
+        <Grid item xs={compact ? 7 : 12} md={compact ? 7 : 6}>
           <EntityAutocomplete
             key={entityType}
             entityType={entityType}
@@ -98,11 +101,12 @@ export default function LinksEditor({
               .map((l) => l.entityId)}
           />
         </Grid>
-        <Grid item xs={12} md={2}>
+        <Grid item xs={12} md={compact ? 12 : 2}>
           <Button
             fullWidth
             variant="outlined"
             startIcon={<AddLinkTwoToneIcon />}
+            sx={{ whiteSpace: 'nowrap' }}
             disabled={!entity || disabled}
             onClick={() => {
               onAdd({ entityType, entityId: entity.id, label: entity.label });
