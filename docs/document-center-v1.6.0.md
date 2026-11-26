@@ -2,7 +2,9 @@
 
 > Branch `feature/document-center` (da `self-hosted` @ `f44ab1fb`). Studio di fattibilità e decisioni:
 > `studio-fattibilita-gestione-documentale.md` (§26 = decisioni approvate il 2026-11-24).
-> Stato: **implementato e testato in locale** (`-rc2`) sulla copia del backup di produzione `atlas_backup_20261123_020001`.
+> Stato: **immagini `self-hosted-v1.6.0` pubblicate** (2026-11-26), branch `feature/document-center` pushato, **non
+> ancora mergiato** su `self-hosted` (periodo di prova in produzione). Provato in locale sulla copia del backup di
+> produzione `atlas_backup_20261123_020001`.
 > Non pushato, immagini non pubblicate (vedi §8).
 
 ## 1. Cosa cambia per l'utente
@@ -202,12 +204,25 @@ Note emerse:
 
 ## 8. Rilascio
 
-Immagini locali `dablio96/self-hosted-cmms-{backend,frontend}:self-hosted-v1.6.0-rc2`, **non pubblicate**
-(la `-rc1` è superata). A fine
-milestone: push del branch, merge su `self-hosted`, tag `self-hosted-v1.6.0`, push delle immagini
-`self-hosted-v1.6.0` + `latest`, aggiornamento delle due righe `image:` del compose di produzione.
+Dopo la `-rc2`, la **`-rc3`** (solo frontend) ha corretto il pannello di dettaglio: pulsanti che vanno a capo
+allineati e distanziati, riga dei collegamenti compatta (il testo "Collega" usciva dal pulsante), anteprima PDF
+adattata alla larghezza (`#view=FitH`). Verificata con screenshot in Chromium a 1280 px sulla copia locale.
+
+Immagini pubblicate su Docker Hub il 2026-11-26, **ritaggate senza ricompilare** (stessa prassi della v1.5.0: in
+produzione va il digest provato):
+
+| Immagine | Tag | Stesso digest di | Sorgenti |
+|---|---|---|---|
+| `dablio96/self-hosted-cmms-backend` | `self-hosted-v1.6.0` | `-rc2` (`sha256:19519b07…`) | `api/` invariata da `e2bfa103` a `9d70f458` |
+| `dablio96/self-hosted-cmms-frontend` | `self-hosted-v1.6.0` | `-rc3` (`sha256:525762b2…`) | `9d70f458` |
+
+`latest` resta su `v1.5.0` finché il branch non viene mergiato: il compose di produzione usa tag espliciti, quindi
+`latest` non serve al deploy. Le righe `image:` di `docker-compose.prod.yml` sono già su `self-hosted-v1.6.0`.
+Al merge: merge su `self-hosted`, tag git `self-hosted-v1.6.0`, `latest` → `v1.6.0`.
+
 Deploy: la migrazione parte da sola all'avvio del backend (Liquibase 815 → 819 changeset); dopo lo swap
-`restart nginx` come sempre.
+`restart nginx` come sempre. Rollback: righe `image:` di nuovo su `self-hosted-v1.5.0` (la v1.5.0 parte sul DB
+migrato, verificato). Prompt per l'agente sul server: [deploy-v1.6.0-server-agent-prompt.md](deploy-v1.6.0-server-agent-prompt.md).
 
 **Da non dimenticare nel deploy: `nginx.conf`.** L'anteprima PDF del pannello carica il file in un iframe `blob:`.
 La CSP del proxy aveva `frame-src 'self' …` senza `blob:`, quindi Chrome mostrava "This content is blocked".
