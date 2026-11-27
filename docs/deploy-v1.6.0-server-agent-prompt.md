@@ -12,8 +12,12 @@ Rispondi in **italiano**.
 
 ## Contesto
 
-- Compose di produzione: di solito in **`/srv/docker/atlas`** (`docker-compose.yml` + `.env` + `nginx.conf`),
-  progetto compose `atlas-cmms`. Verifica il percorso reale e non darlo per scontato.
+- Server **websrv01**. Compose di produzione in **`/srv/docker/atlas`** (`docker-compose.yml` + `.env` +
+  `nginx.conf`), progetto compose `atlas-cmms`, rete `atlas-cmms_default`. Verifica comunque il percorso reale.
+- **Backup**: script `/srv/docker/atlas/atlas-backup.sh` (root, 700), lanciato ogni notte alle 02:00 dal cron di
+  sistema come root con `umask 077` e `--sync`. Fa il dump SQL del DB `atlas` e il mirror del bucket MinIO, crea
+  `/srv/data/backups/atlas_backups/atlas_backup_AAAAMMGG_HHMMSS.tar.gz`, lo copia sul Synology e scrive in
+  `/var/log/atlas-backup.log`. L'archivio **non** contiene `docker-compose.yml`, `nginx.conf` né `.env`.
 - Container: `atlas_db` (postgres 16), `atlas-cmms-backend` (api), `atlas-cmms-frontend`, `atlas_minio`,
   `atlas_nginx`. Davanti c'è **Caddy** (TLS, `https://cmms.firmabratex.pl`), che raggiunge `atlas_nginx` sulla
   rete Docker. Caddy non si tocca.
@@ -44,7 +48,11 @@ Rispondi in **italiano**.
   più su Docker Hub e il pull fallirebbe. Si pullano **solo `api` e `frontend`**.
 - Non ricreare `atlas_db` né `atlas_minio`, e non cambiarne la configurazione.
 - Non aprire, non stampare e non modificare il file **`.env`**: contiene segreti. Leggi le variabili solo da
-  dentro i container quando serve, senza mai mostrarle.
+  dentro i container quando serve, senza mai mostrarle. Lo stesso vale per il file password di rsync e per il
+  contenuto dei dump.
+- Non incollare nel resoconto il log del backup oltre le ultime righe di esito: elenca i nomi di tutti gli
+  allegati, alcuni con dati personali.
+- Non modificare lo script di backup, il cron né `websrv-monitor`.
 - Non toccare Caddy, il firewall, altri progetti o altri container del server.
 - Non provare scorciatoie per i permessi: niente `chmod`/`chown` su file di sistema, niente `sudo` se richiede
   una password che non hai. Se non puoi fare un passo, fermati e scrivi le istruzioni.
@@ -65,24 +73,42 @@ Raccogli e riporta:
 - conteggio delle migrazioni:
   `docker exec atlas_db sh -c 'psql -U "$POSTGRES_USER" -d atlas -Atc "select count(*) from databasechangelog"'`
   (atteso **815**);
-- se esiste un backup notturno recente (cerca `atlas_backup_*` e dove viene salvato).
+- esito del backup notturno: `tail -n 5 /var/log/atlas-backup.log`, che deve finire con
+  `Synology synchronization completed successfully.`, e `sudo ls -lt /srv/data/backups/atlas_backups | head -5`.
 
 Se non hai accesso a Docker o ai file, passa alla sezione **"Se non puoi eseguire"**.
 
 ### 1. Backup prima di tutto
 
+Usa lo script del server, lanciato **esattamente come fa il cron**. Con `umask 077` la cartella temporanea e il
+dump non sono leggibili da altri utenti; `--sync` copia l'archivio anche sul Synology. Dura circa un minuto e
+serve internet, perché scarica il client `mc` da dl.min.io.
+
 ```bash
-cd /srv/docker/atlas                      # o il percorso reale
-TS=$(date +%Y%m%d_%H%M%S)
-mkdir -p /srv/backups/atlas-predeploy     # oppure la cartella dei backup che hai trovato
-docker exec atlas_db sh -c 'pg_dump -U "$POSTGRES_USER" -d atlas -Fc' > /srv/backups/atlas-predeploy/pre_v160_$TS.dump
-docker exec -i atlas_db pg_restore -l < /srv/backups/atlas-predeploy/pre_v160_$TS.dump | head -5   # deve leggerlo
-ls -lh /srv/backups/atlas-predeploy/pre_v160_$TS.dump                                             # non vuoto
-cp docker-compose.yml docker-compose.yml.bak-v150
-cp nginx.conf nginx.conf.bak-v150
+sudo bash -c 'umask 077; /srv/docker/atlas/atlas-backup.sh backup --sync >> /var/log/atlas-backup.log 2>&1'
+tail -n 5 /var/log/atlas-backup.log            # deve finire con: Synology synchronization completed successfully.
+F=$(sudo ls -t /srv/data/backups/atlas_backups/atlas_backup_*.tar.gz | head -1); echo "$F"   # timestamp di adesso
+sudo ls -lh "$F"                                                                               # circa 13 MB, non vuoto
+sudo gzip -t "$F" && echo integro
+sudo tar -xzOf "$F" ./atlas_db.sql | tail -n 3  # deve contenere "PostgreSQL database dump complete"
 ```
 
-Se il dump è vuoto o `pg_restore -l` fallisce, **non andare avanti**.
+Lo script scrive "Backup completed successfully" anche se il `tar` fallisce: per questo i controlli `gzip -t` e
+`tail` del dump sono obbligatori. **Non andare avanti** se:
+- l'archivio non ha il timestamp di adesso;
+- `gzip -t` fallisce;
+- manca `PostgreSQL database dump complete`.
+
+Se fallisce solo il sync sul Synology ("Local backup completed, but Synology synchronization failed"), l'archivio
+locale c'è comunque: segnalalo e chiedi se procedere.
+
+L'archivio non contiene i file del compose: salvali accanto agli originali.
+
+```bash
+cd /srv/docker/atlas
+sudo cp -p docker-compose.yml docker-compose.yml.bak-v150
+sudo cp -p nginx.conf nginx.conf.bak-v150
+```
 
 ### 2. Righe `image:` e `nginx.conf`
 
@@ -138,8 +164,19 @@ docker compose up -d --no-deps api frontend
 docker compose restart nginx
 ```
 
-Il restore del dump serve **solo** se il DB fosse danneggiato. In quel caso chiedi prima conferma: va fatto a
-backend fermo.
+Il ripristino del database serve **solo** se il DB fosse danneggiato. Non c'è motivo di toccare gli allegati: la
+migrazione non tocca MinIO. Il ripristino non è mai stato provato su questo server, quindi **non farlo di tua
+iniziativa**: descrivi la situazione e chiedi conferma. Se confermato, va fatto da un terminale interattivo,
+perché lo script chiede `y/n`, e **a backend fermo**: lo script non lo ferma da solo.
+
+```bash
+docker stop atlas-cmms-backend
+sudo /srv/docker/atlas/atlas-backup.sh restore /srv/data/backups/atlas_backups/atlas_backup_<TIMESTAMP>.tar.gz --skip-files
+docker start atlas-cmms-backend
+```
+
+Lo script rinomina il DB attuale in `atlas_old`, che resta come copia di sicurezza, e importa il dump in un `atlas`
+nuovo. Con i file `.bak-v150` già rimessi al loro posto, il backend che riparte è la v1.5.0.
 
 ## Se non puoi eseguire
 
@@ -149,7 +186,7 @@ visto:
 - il percorso reale del compose;
 - `sudo docker ...` oppure `docker ...`;
 - `docker compose` oppure `docker-compose`;
-- la cartella dei backup che esiste davvero.
+- se `sudo` è disponibile per lanciare lo script di backup.
 
 La procedura segue gli stessi passi 1-5, con le stesse condizioni di stop, e dice cosa controllare dopo ogni
 comando.
@@ -157,7 +194,7 @@ comando.
 ## Cosa riportare alla fine
 
 - la ricognizione del passo 0;
-- percorso e dimensione del dump di backup;
+- nome e dimensione dell'archivio di backup, esito di `gzip -t` e del sync sul Synology;
 - il diff di `nginx.conf` e le righe `image:` prima e dopo;
 - i digest delle immagini pullate;
 - le ultime righe significative del log del backend (avvio e Liquibase), senza segreti;
