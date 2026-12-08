@@ -84,10 +84,10 @@ sudo ./scripts/backup/atlas-backup.sh backup
 #    le due righe sono INDIPENDENTI: se la release tocca solo il backend, lascia fermo il frontend
 sudo grep -n 'image: dablio96' docker-compose.yml
 
-# 3. swap — pullare SOLO api e frontend (vedi §7)
-docker compose pull api frontend
-docker compose up -d
-docker compose restart nginx
+# 3. swap — pullare SOLO api e frontend (vedi §7); docker richiede sudo dal 2026-12-04
+sudo docker compose pull api frontend
+sudo docker compose up -d
+sudo docker compose restart nginx
 
 # rollback: rimetti i tag precedenti nelle righe image: e ripeti il passo 3
 ```
@@ -131,11 +131,14 @@ allegato e' la verifica che conta.
 
 1. **Mai `docker compose down -v`.** I dati (Postgres e MinIO) sono in bind-mount su
    `/srv/data/databases/atlas/`. Il flag `-v` li distrugge.
-2. **Mai `docker compose pull` senza argomenti.** Il repo Docker Hub `minio/minio` **non esiste
-   più** (404, upstream è passato a `alpine/minio`). La nostra immagine vive solo nella cache
-   locale del server e su `quay.io/minio/minio`. Un pull globale fallisce. Pullare `api frontend`.
-3. **Non aggiornare MinIO** senza un'operazione dedicata con backup del bucket: il downgrade del
-   formato dati non è garantito e romperebbe il rollback.
+2. **Pullare solo `api frontend`.** Dal 2026-12-08 MinIO è `pgsty/minio` pinnato per digest e un
+   pull globale non fallisce più, ma aggiornerebbe anche `postgres:16-alpine` e `nginx:1.27-alpine`
+   (tag mobili) fuori da un rilascio pianificato.
+3. **Non aggiornare MinIO** dentro un rilascio di Atlas, solo con un'operazione dedicata e la copia
+   dei dati fatta prima: il formato non è garantito all'indietro, quindi il rollback è il ripristino
+   della copia, non il tag vecchio. Ultimo aggiornamento: 2026-12-08, da
+   `minio/minio:RELEASE.2025-04-22` (repo rimosso da Docker Hub, CVE-2025-62506) a
+   `pgsty/minio:RELEASE.2026-08-04`.
 4. **Dopo lo swap delle immagini: `restart nginx`.** Altrimenti nginx resta agganciato ai vecchi
    IP dei container e risponde 502.
 5. **Se un container frontend non parte** e il log dice `Error getting 'X' from process.env`:

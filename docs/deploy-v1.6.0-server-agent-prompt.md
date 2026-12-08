@@ -2,6 +2,13 @@
 
 > Da incollare così com'è all'agente che gira sul server di produzione. Tutto ciò che serve è qui dentro:
 > l'agente non ha bisogno di accedere al repository GitHub.
+>
+> **Eseguito il 2026-11-27** (v1.6.0 in produzione, `nginx.conf` con `blob:` applicato). Da riusare per i prossimi
+> rilasci tenendo conto di cosa è cambiato sul server dopo:
+> - dal 2026-12-04 Docker richiede `sudo` con password: l'agente non può eseguire il deploy, prepara i comandi e
+>   li lancia l'utente da un suo terminale;
+> - dal 2026-12-08 MinIO è `pgsty/minio:RELEASE.2026-08-04` pinnato per digest (non più `minio/minio`);
+> - il compose di riferimento è `docker-compose.prod.yml` del repo, allineato al server il 2026-12-08.
 
 ---
 
@@ -44,8 +51,9 @@ Rispondi in **italiano**.
 ## Regole che non si discutono
 
 - **Mai** `docker compose down -v`, mai cancellare volumi o cartelle sotto `/srv/data`.
-- **Mai** `docker compose pull` senza argomenti: l'immagine `minio/minio:RELEASE.2025-04-22T22-12-26Z` non esiste
-  più su Docker Hub e il pull fallirebbe. Si pullano **solo `api` e `frontend`**.
+- Si pullano **solo `api` e `frontend`**. Un pull globale aggiornerebbe anche immagini con tag mobili (postgres,
+  nginx) fuori da un rilascio pianificato. (Fino al 2026-12-08 falliva proprio, perché `minio/minio` non esiste
+  più su Docker Hub.)
 - Non ricreare `atlas_db` né `atlas_minio`, e non cambiarne la configurazione.
 - Non aprire, non stampare e non modificare il file **`.env`**: contiene segreti. Leggi le variabili solo da
   dentro i container quando serve, senza mai mostrarle. Lo stesso vale per il file password di rsync e per il

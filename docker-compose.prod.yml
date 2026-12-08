@@ -10,15 +10,17 @@
 # `grep image:` risponde subito a "cosa sta girando", senza incrociare il .env.
 #
 # Rilascio:  aggiorna la/e riga/e image: -> commit (= registro del deploy) -> copia sul server
-#            docker compose pull api frontend && docker compose up -d && docker compose restart nginx
-# Rollback:  rimetti i tag precedenti e ripeti pull/up/restart
+#            sudo docker compose pull api frontend && sudo docker compose up -d && sudo docker compose restart nginx
+# Rollback:  rimetti i tag precedenti di api/frontend e ripeti pull/up/restart
 #
-# NB: `docker compose pull` SENZA argomenti fallisce, perche' l'immagine minio/minio non
-# esiste piu' su Docker Hub (vedi commento sul servizio minio). Pullare solo api e frontend.
+# NB: pullare solo api e frontend. Un pull globale aggiornerebbe anche postgres:16-alpine e
+# nginx:1.27-alpine, che hanno tag mobili, fuori da un rilascio pianificato.
+# Docker sul server richiede sudo (dal 2026-12-04 l'utente non e' nel gruppo docker).
 name: atlas-cmms
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     container_name: atlas_db
     environment:
       POSTGRES_DB: atlas
@@ -36,6 +38,7 @@ services:
     # questa riga E' il registro del deploy.
     image: dablio96/self-hosted-cmms-backend:self-hosted-v1.6.0
     container_name: atlas-cmms-backend
+    restart: unless-stopped
     depends_on:
       - postgres
       - minio
@@ -57,7 +60,7 @@ services:
       SMTP_FROM: ${SMTP_FROM}
       SMTP_HOST: ${SMTP_HOST}
       SMTP_PORT: ${SMTP_PORT}
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       MINIO_ENDPOINT: http://minio:9000
       MINIO_BUCKET: atlas-bucket
@@ -119,6 +122,7 @@ services:
     # questa riga resta ferma alla versione precedente.
     image: dablio96/self-hosted-cmms-frontend:self-hosted-v1.6.0
     container_name: atlas-cmms-frontend
+    restart: unless-stopped
     environment:
       API_URL: /api
       GOOGLE_KEY: ${GOOGLE_KEY:- }
@@ -147,15 +151,16 @@ services:
       - api
 
   minio:
-    # DEVIAZIONE DELIBERATA da upstream, che e' passato a alpine/minio:RELEASE.2025-10-15
-    # + user "0:0". Non la adottiamo: e' un'immagine diversa e una release avanti di 6 mesi
-    # su un bind-mount che contiene tutti gli allegati, senza downgrade garantito del
-    # formato dati -> romperebbe il rollback "rimetto i tag vecchi".
-    # ATTENZIONE: il repo Docker Hub minio/minio NON esiste piu' (404). Questa immagine
-    # vive solo nella cache locale del server e su quay.io/minio/minio. Non lanciare
-    # `docker compose pull` senza argomenti: fallirebbe. Pullare solo `api frontend`.
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    # Dal 2026-12-08 (audit del server, F-05): pgsty/minio, build mantenuta di MinIO community,
+    # pinnata per digest. Sostituisce minio/minio:RELEASE.2025-04-22T22-12-26Z (repo Docker Hub
+    # rimosso, CVE-2025-62506). Upstream Atlas usa alpine/minio con user "0:0": noi no.
+    # MinIO si aggiorna solo con un'operazione dedicata, mai dentro un rilascio di Atlas: il formato
+    # dei dati non e' garantito all'indietro, quindi il rollback non e' "rimetto il tag vecchio" ma
+    # il ripristino della copia dei dati fatta prima (per F-05: copia a freddo + archivio di backup
+    # del 2026-12-08).
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
     container_name: atlas_minio
+    restart: unless-stopped
     environment:
       MINIO_ROOT_USER: ${MINIO_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD}
@@ -169,6 +174,7 @@ services:
   nginx:
     image: nginx:1.27-alpine
     container_name: atlas_nginx
+    restart: unless-stopped
     depends_on:
       - frontend
       - api

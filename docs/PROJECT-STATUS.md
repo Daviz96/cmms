@@ -1,7 +1,7 @@
 # Atlas CMMS self-hosted — Stato del progetto & Changelog
 
 > **Documento master di stato.** Snapshot dello stato reale (produzione) + storico delle versioni.
-> Aggiornato: **2026-09-18**. Deployment live: `https://cmms.firmabratex.pl` (LAN-only dietro Caddy, TLS wildcard).
+> Aggiornato: **2026-12-08**. Deployment live: `https://cmms.firmabratex.pl` (LAN-only dietro Caddy, TLS wildcard).
 > Fork: `Daviz96/cmms`, branch **`self-hosted`** = **default branch** (dal 2026-09-17; `main` eliminato perche' congelato al punto di fork e senza commit esclusivi). Sul fork resta **solo** `self-hosted`: i 28 branch ereditati da upstream sono stati eliminati (verificati identici). GitHub Actions **disabilitate**: il workflow ereditato da upstream pubblica immagini `intelloop/*` e deploya su Koyeb/Netlify, roba non nostra. Immagini: Docker Hub `dablio96/self-hosted-cmms-*`.
 > Fotografia puntuale del giorno: [project-snapshot-2026-09-07.md](project-snapshot-2026-09-07.md).
 
@@ -11,10 +11,10 @@
 
 | Componente | Immagine / versione | Stato |
 |---|---|---|
-| **Backend** (`atlas-cmms-backend`) | `dablio96/self-hosted-cmms-backend:self-hosted-v1.3.0` | ✅ live (asset visibility scoping) |
-| **Frontend** (`atlas-cmms-frontend`) | `dablio96/self-hosted-cmms-frontend:self-hosted-v1.3.0` | ✅ live (asset list flat per ruoli ristretti) |
+| **Backend** (`atlas-cmms-backend`) | `dablio96/self-hosted-cmms-backend:self-hosted-v1.6.0` | ✅ live dal 2026-11-27 (centro documentale, periodo di prova) |
+| **Frontend** (`atlas-cmms-frontend`) | `dablio96/self-hosted-cmms-frontend:self-hosted-v1.6.0` | ✅ live dal 2026-11-27 |
 | **DB** (`atlas_db`) | `postgres:16-alpine` | ✅ dati preservati |
-| **Storage** (`atlas_minio`) | `minio/...2025-04-22` | ✅ |
+| **Storage** (`atlas_minio`) | `pgsty/minio:RELEASE.2026-08-04` (pinnato per digest) | ✅ dal 2026-12-08 (era `minio/minio:…2025-04-22`, CVE-2025-62506) |
 | **Ingress interno** (`atlas_nginx`) | `nginx:1.27-alpine` | ✅ solo `80/tcp` interno (nessuna porta host) |
 | **Reverse proxy** | `caddy:2` (`/srv/docker/proxy`) | ✅ TLS wildcard |
 | **Licensing** | `LICENSING_SELF_HOSTED_MODE=true` | ✅ `SELF_HOSTED` (34 entitlement) |
@@ -49,7 +49,7 @@ Ordine cronologico. "Deploy" = attivo in produzione.
 
 | **v1.5.0** | **Portale zgłoszeń: due migliorie al form.** (1) Il campo titolo ha ora **due modalità di etichetta** selezionabili dalla configurazione: classica *Tytuł zgłoszenia* oppure **Stanowisko/maszyna/inne**, più chiara su cosa scrivere. (2) Nuovo campo attivabile **Miejsce**: il segnalante **scrive** il luogo invece di sceglierlo dalla lista, per cose che in anagrafica non esistono ("Magazyn 1", "damska toaleta"); il valore va **in testa alla descrizione**, perché `Request` non ha una colonna di testo libero per un luogo. Nessuna migrazione DB. Corretto anche un difetto upstream: `show_options`/`hide_options` mancavano da tutte le traduzioni e il tooltip mostrava la chiave grezza. | `534d0566`,`56d2119d` | ⏳ `-rc2` provata sul LAN, deploy della versione piena da fare |
 
-| **v1.6.0** | **Centro documentale (Pliki).** Schede Dokumenty/Zdjęcia/Wszystkie, ricerca senza accenti su titolo/nome/descrizione, filtri location → categoria asset → entità (ricerca lato server), **collegamenti ricavati** (i documenti di WO/zgłoszenia/konserwacje compaiono cercando per asset/location), **categorie documento gestite dall'azienda** (Kategorie → Dokumenty: aggiungi/rinomina/elimina, eliminazione bloccata se usata; 13 voci polacche di partenza: DTR, UDT, CE, BHP, CNC…), formato dall'estensione, autore, date; orfani solo per admin. Upload con **titolo/descrizione/categoria/collegamenti** (il file mantiene il nome originale, poi rinominabile anche dal web), pannello di dettaglio con anteprima, collegamenti aggiungi/rimuovi. **Download col nome originale** (lettere polacche comprese). Migrazione additiva (`document_category` + seed, `file.title/description/document_category_id` + 11 indici). Dettaglio: [document-center-v1.6.0.md](document-center-v1.6.0.md) | `82132ed1`..`9d70f458` (branch `feature/document-center`, pushato, **non mergiato**) | ⏳ immagini `v1.6.0` pubblicate (backend = `-rc2`, frontend = `-rc3`, stesso digest); deploy in produzione per il periodo di prova; serve anche il nuovo `nginx.conf` (CSP `frame-src blob:`). Merge, tag git e `latest` dopo la prova |
+| **v1.6.0** | **Centro documentale (Pliki).** Schede Dokumenty/Zdjęcia/Wszystkie, ricerca senza accenti su titolo/nome/descrizione, filtri location → categoria asset → entità (ricerca lato server), **collegamenti ricavati** (i documenti di WO/zgłoszenia/konserwacje compaiono cercando per asset/location), **categorie documento gestite dall'azienda** (Kategorie → Dokumenty: aggiungi/rinomina/elimina, eliminazione bloccata se usata; 13 voci polacche di partenza: DTR, UDT, CE, BHP, CNC…), formato dall'estensione, autore, date; orfani solo per admin. Upload con **titolo/descrizione/categoria/collegamenti** (il file mantiene il nome originale, poi rinominabile anche dal web), pannello di dettaglio con anteprima, collegamenti aggiungi/rimuovi. **Download col nome originale** (lettere polacche comprese). Migrazione additiva (`document_category` + seed, `file.title/description/document_category_id` + 11 indici). Dettaglio: [document-center-v1.6.0.md](document-center-v1.6.0.md) | `82132ed1`..`9d70f458` (branch `feature/document-center`, pushato, **non mergiato**) | ⏳ **in produzione dal 2026-11-27** (backend = `-rc2`, frontend = `-rc3`, stesso digest; `nginx.conf` con `frame-src blob:` applicato). Merge, tag git e `latest` dopo il periodo di prova |
 
 **Compose di produzione:** i tag delle immagini sono scritti **esplicitamente** nelle righe `image:`
 di `api` e `frontend` (niente `ATLAS_VERSION`): due righe indipendenti, perche' le release non sono
