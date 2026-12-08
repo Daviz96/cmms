@@ -47,6 +47,7 @@ public class FileService {
     private final RateLimiterService rateLimiterService;
     private final FileLibraryService fileLibraryService;
     private final DocumentCategoryService documentCategoryService;
+    private final RecaptchaService recaptchaService;
 
     public File create(File file) {
         return fileRepository.save(file);
@@ -172,10 +173,13 @@ public class FileService {
 
     @Transactional
     public Collection<File> uploadToRequestPortal(String uuid, MultipartFile[] filesReq,
-                                                  FileType fileType, String clientIp) {
+                                                  FileType fileType, String clientIp, String recaptchaToken) {
         if (!rateLimiterService.resolveFileUploadBucket(clientIp).tryConsume(1)) {
             throw new CustomException("Rate limit exceeded. Try again later.", HttpStatus.TOO_MANY_REQUESTS);
         }
+        // Public endpoint: the portal UUID is printed in the QR code. Same reCAPTCHA check as the
+        // request creation, before anything reaches the storage (v1.6.1).
+        recaptchaService.verify(recaptchaToken);
 
         RequestPortal requestPortal = requestPortalService.findByUuidByUser(uuid).orElseThrow(() -> new CustomException(
                 "Request Portal not found", HttpStatus.NOT_FOUND));

@@ -130,9 +130,11 @@ public class FileController {
     public ResponseEntity<List<FileShowDTO>> uploadToRequestPortal(@Parameter(description = "Request portal UUID") @PathVariable("uuid") String uuid,
                                                                   @Parameter(description = "Files to upload") @RequestParam("files") MultipartFile[] filesReq,
                                                                   @Parameter(description = "Type of file") @RequestParam("type") FileType fileType,
+                                                                  @Parameter(description = "reCAPTCHA token (required when a secret key is configured)")
+                                                                  @RequestParam(value = "recaptchaToken", required = false) String recaptchaToken,
                                                                   HttpServletRequest req) {
         String clientIp = clientIpResolver.resolve(req);
-        Collection<File> result = fileService.uploadToRequestPortal(uuid, filesReq, fileType, clientIp);
+        Collection<File> result = fileService.uploadToRequestPortal(uuid, filesReq, fileType, clientIp, recaptchaToken);
         List<FileShowDTO> response = result.stream().map(fileMapper::toShowDto).collect(Collectors.toList());
         return ResponseEntity.ok(response);
     }

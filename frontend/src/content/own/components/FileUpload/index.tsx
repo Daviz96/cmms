@@ -135,6 +135,20 @@ function FileUpload(props: FileUploadProps) {
     error,
     disabled
   } = props;
+  const maxFiles = multiple ? 10 : 1;
+  // react-dropzone messages are English only ("Too many files"…): translate the known codes.
+  const rejectionMessage = (code: string, fallback: string): string => {
+    switch (code) {
+      case 'too-many-files':
+        return t('upload_too_many_files', { max: maxFiles });
+      case 'file-invalid-type':
+        return t('invalid_files_type');
+      case 'file-too-large':
+        return t('upload_too_large');
+      default:
+        return fallback;
+    }
+  };
   const {
     acceptedFiles,
     isDragActive,
@@ -155,7 +169,7 @@ function FileUpload(props: FileUploadProps) {
             'text/csv': ['.csv', '.xls', '.xlsx', '.tsv']
           }
         : {},
-    maxFiles: multiple ? 10 : 1,
+    maxFiles,
     onDrop: (newFiles) => {
       if (multiple) {
         setFieldValue([...(defaultFiles || []), ...newFiles]);
@@ -165,7 +179,10 @@ function FileUpload(props: FileUploadProps) {
     },
     onDropRejected: (fileRejections) =>
       enqueueSnackbar(
-        fileRejections[0].errors.map((error) => error.message),
+        rejectionMessage(
+          fileRejections[0].errors[0].code,
+          fileRejections[0].errors[0].message
+        ),
         {
           variant: 'error',
           anchorOrigin: {
@@ -221,7 +238,10 @@ function FileUpload(props: FileUploadProps) {
         {description || t('drag_one_file')}
       </TypographySecondary>
 
-      <BoxUploadWrapper {...getRootProps()} sx={{ borderColor: error ? theme.colors.error.main : undefined }}>
+      <BoxUploadWrapper
+        {...getRootProps()}
+        sx={{ borderColor: error ? theme.colors.error.main : undefined }}
+      >
         <input {...getInputProps()} />
         {isDragAccept && (
           <>

@@ -278,13 +278,21 @@ export const clearSingleFile = (): AppThunk => async (dispatch) => {
 };
 
 export const uploadToRequestPortal =
-  (uuid: string, files: any[], fileType: FileType): AppThunk =>
+  (
+    uuid: string,
+    files: any[],
+    fileType: FileType,
+    recaptchaToken?: string
+  ): AppThunk =>
   async (dispatch) => {
     let formData = new FormData();
     const headers = authHeader(true);
     delete headers['Content-Type'];
     files.forEach((file) => formData.append('files', file));
     formData.append('type', fileType);
+    if (recaptchaToken) {
+      formData.append('recaptchaToken', recaptchaToken);
+    }
     const filesResponse = await api.post<File[]>(
       `${basePath}/upload/request-portal/${uuid}`,
       formData,

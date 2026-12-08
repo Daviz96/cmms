@@ -13,13 +13,15 @@
 #            sudo docker compose pull api frontend && sudo docker compose up -d && sudo docker compose restart nginx
 # Rollback:  rimetti i tag precedenti di api/frontend e ripeti pull/up/restart
 #
-# NB: pullare solo api e frontend. Un pull globale aggiornerebbe anche postgres:16-alpine e
-# nginx:1.27-alpine, che hanno tag mobili, fuori da un rilascio pianificato.
+# NB: pullare solo api e frontend. Tutte le immagini sono pinnate per digest (F-06, F-20): un tag
+# riscritto su Docker Hub non cambia cosa gira qui. A ogni rilascio si aggiornano tag E digest.
 # Docker sul server richiede sudo (dal 2026-12-04 l'utente non e' nel gruppo docker).
 name: atlas-cmms
 services:
   postgres:
-    image: postgres:16-alpine
+    # Pinnata per digest (F-06): e' l'immagine in esecuzione al 2026-12-08. Aggiornare postgres
+    # e' un'operazione a parte, con backup, mai dentro un rilascio di Atlas.
+    image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
     restart: unless-stopped
     container_name: atlas_db
     environment:
@@ -36,7 +38,7 @@ services:
     # sempre sincronizzate (v1.2.1 fu solo backend, v1.2.2 solo frontend) e i due repo Docker
     # Hub hanno set di tag diversi. Si aggiorna a mano a ogni rilascio: il commit che tocca
     # questa riga E' il registro del deploy.
-    image: dablio96/self-hosted-cmms-backend:self-hosted-v1.6.0
+    image: dablio96/self-hosted-cmms-backend:self-hosted-v1.6.1@sha256:2949f234a5ee4feab124126207f778fa41dd1f9b70908220101762780266c380
     container_name: atlas-cmms-backend
     restart: unless-stopped
     depends_on:
@@ -120,7 +122,7 @@ services:
   frontend:
     # VERSIONE: vedi il commento sul servizio api. Se una release tocca solo il backend,
     # questa riga resta ferma alla versione precedente.
-    image: dablio96/self-hosted-cmms-frontend:self-hosted-v1.6.0
+    image: dablio96/self-hosted-cmms-frontend:self-hosted-v1.6.1@sha256:01b99eceaff84f88ba83cc65f08a5186c1a7b80d51ab42bd3285db21e4473262
     container_name: atlas-cmms-frontend
     restart: unless-stopped
     environment:
@@ -172,7 +174,8 @@ services:
     command: server --address ":9000" --console-address ":9001" /data
 
   nginx:
-    image: nginx:1.27-alpine
+    # Pinnata per digest (F-06): l'immagine in esecuzione al 2026-12-08.
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     container_name: atlas_nginx
     restart: unless-stopped
     depends_on:

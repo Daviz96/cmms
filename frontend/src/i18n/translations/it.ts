@@ -2067,6 +2067,8 @@ const locale = {
   dc_category_delete_in_use:
     'Una categoria assegnata a dei documenti non può essere eliminata',
   dc_category_duplicate: 'Esiste già una categoria con questo nome',
+  upload_too_many_files: 'Troppi file (massimo {{max}})',
+  upload_too_large: 'Il file è troppo grande',
   dc_confirm_delete_category: 'Eliminare questa categoria di documenti?',
   dc_search_failure: 'Non è stato possibile caricare i documenti',
   dc_results: 'Risultati: {{count}}',

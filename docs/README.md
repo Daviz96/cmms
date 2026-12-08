@@ -106,11 +106,16 @@ la CSP del server era indietro di mesi e bloccava prima lo script (`script-src` 
 `*.gstatic.com`), poi l'iframe della sfida (`frame-src` con `maps.google.com` invece di
 `*.google.com`). Due errori trovati uno alla volta, entrambi gia' risolti nel repo.
 
-**Da fare a ogni release**, insieme allo swap delle immagini:
+**Da fare a ogni release**, insieme allo swap delle immagini. Il file si copia dal clone del repo,
+come `docker-compose.prod.yml` (il repo non va scaricato da GitHub sul server):
 
 ```bash
+# dal PC, nella cartella del clone, sul branch del rilascio
+scp nginx.conf <utente>@<server>:/tmp/nginx.conf.repo
+
+# sul server
 cd /srv/docker/atlas
-curl -fsSL https://raw.githubusercontent.com/Daviz96/cmms/self-hosted/nginx.conf -o nginx.conf.repo
+sudo mv /tmp/nginx.conf.repo nginx.conf.repo
 diff nginx.conf nginx.conf.repo          # se e' vuoto, non c'e' niente da fare
 ```
 

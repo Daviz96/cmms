@@ -2016,6 +2016,8 @@ const locale = {
   dc_category_delete_in_use:
     'A category assigned to documents cannot be deleted',
   dc_category_duplicate: 'A category with this name already exists',
+  upload_too_many_files: 'Too many files (maximum {{max}})',
+  upload_too_large: 'The file is too large',
   dc_confirm_delete_category:
     'Are you sure you want to delete this document category?',
   dc_search_failure: 'The documents could not be loaded',

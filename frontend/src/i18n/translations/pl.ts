@@ -2079,6 +2079,8 @@ const plJSON = {
   dc_category_delete_in_use:
     'Nie można usunąć kategorii przypisanej do dokumentów',
   dc_category_duplicate: 'Kategoria o tej nazwie już istnieje',
+  upload_too_many_files: 'Za dużo plików (maksymalnie {{max}})',
+  upload_too_large: 'Plik jest za duży',
   dc_confirm_delete_category: 'Czy na pewno usunąć tę kategorię dokumentów?',
   dc_search_failure: 'Nie udało się wczytać dokumentów',
   dc_results: 'Wyniki: {{count}}',

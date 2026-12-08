@@ -502,9 +502,11 @@ function PreviewFieldRender({
         const fileList = isImage ? images : files;
         return (
           <FileUpload
-            title={isImage ? t('image') : t('files')}
+            title={isImage ? t('images') : t('files')}
             type={isImage ? 'image' : 'file'}
-            multiple={!isImage}
+            // Several photos are allowed (v1.6.1): the first becomes the request image, the
+            // others are attached to the request with the files.
+            multiple
             description={''}
             onDrop={(newFiles) => {
               if (isImage) {
