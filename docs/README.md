@@ -158,6 +158,8 @@ allegato e' la verifica che conta.
    Usare `sudo sh -c 'cat nuovo > nginx.conf'` (oppure `cp`, che sovrascrive lo stesso inode) e
    controllare lo sha256 **dentro** il container prima del restart. In alternativa, dopo un `mv`
    serve `docker compose up -d --force-recreate nginx`. Rilevato al deploy della v1.6.2 (2026-12-09).
+   La produzione non è mai stata disallineata: anche il deploy della v1.6.0 (27/11) aveva scritto il file
+   in place; era sbagliato solo il prompt di deploy nel repo, ora corretto.
 
 ## 8. Variabili d'ambiente specifiche nostre
 
