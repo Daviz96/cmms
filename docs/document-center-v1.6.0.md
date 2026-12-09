@@ -2,10 +2,9 @@
 
 > Branch `feature/document-center` (da `self-hosted` @ `f44ab1fb`). Studio di fattibilità e decisioni:
 > `studio-fattibilita-gestione-documentale.md` (§26 = decisioni approvate il 2026-11-24).
-> Stato: **immagini `self-hosted-v1.6.0` pubblicate** (2026-11-26), branch `feature/document-center` pushato, **non
-> ancora mergiato** su `self-hosted` (periodo di prova in produzione). Provato in locale sulla copia del backup di
+> Stato: **in produzione dal 2026-11-27**, superata dalla v1.6.1/1.6.2 ([v1.6.1-sicurezza-portale.md](v1.6.1-sicurezza-portale.md)).
+> **Mergiato su `self-hosted` il 2026-12-09**, tag git `self-hosted-v1.6.0`. Provato in locale sulla copia del backup di
 > produzione `atlas_backup_20261123_020001`.
-> Non pushato, immagini non pubblicate (vedi §8).
 
 ## 1. Cosa cambia per l'utente
 
