@@ -122,8 +122,9 @@ diff nginx.conf nginx.conf.repo          # se e' vuoto, non c'e' niente da fare
 Se ci sono differenze:
 
 ```bash
-sudo cp nginx.conf nginx.conf.backup-$(date +%F)
-sudo cp nginx.conf.repo nginx.conf
+sudo cp -p nginx.conf nginx.conf.backup-$(date +%F)
+sudo sh -c 'cat nginx.conf.repo > nginx.conf'     # IN PLACE: vedi la trappola 7 qui sotto
+sudo docker compose exec nginx sha256sum /etc/nginx/conf.d/default.conf   # = sha256 del file nuovo
 sudo docker compose exec nginx nginx -t  # validare PRIMA di riavviare
 sudo docker compose restart nginx
 ```
@@ -151,6 +152,12 @@ allegato e' la verifica che conta.
    **tutte** le chiavi di `frontend/.env.example` siano presenti nell'ambiente, anche vuote.
 6. **Caddy** è sulla rete `atlas-cmms_default` (collegamento permanente) e raggiunge `atlas_nginx:80`.
    La porta host `3000` è chiusa dal 2026-09-02.
+7. **`nginx.conf` si sostituisce IN PLACE, mai con `mv` o `sed -i`.** È montato come file singolo
+   (`./nginx.conf:/etc/nginx/conf.d/default.conf:ro`): il bind mount segue l'inode. `mv` e `sed -i`
+   creano un file nuovo, e il container continua a vedere quello vecchio anche dopo `restart`.
+   Usare `sudo sh -c 'cat nuovo > nginx.conf'` (oppure `cp`, che sovrascrive lo stesso inode) e
+   controllare lo sha256 **dentro** il container prima del restart. In alternativa, dopo un `mv`
+   serve `docker compose up -d --force-recreate nginx`. Rilevato al deploy della v1.6.2 (2026-12-09).
 
 ## 8. Variabili d'ambiente specifiche nostre
 

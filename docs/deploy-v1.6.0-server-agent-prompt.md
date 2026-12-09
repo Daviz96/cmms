@@ -125,7 +125,11 @@ sed -i 's#self-hosted-cmms-backend:self-hosted-v1.5.0#self-hosted-cmms-backend:s
 grep -n "image:" docker-compose.yml        # api e frontend su v1.6.0, il resto invariato
 
 grep -c "frame-src 'self' https://\*.intercomcdn.com" nginx.conf     # deve essere 1
-sed -i "s#frame-src 'self' https://\*.intercomcdn.com#frame-src 'self' blob: https://*.intercomcdn.com#" nginx.conf
+# IN PLACE, non con sed -i: nginx.conf e' montato come file singolo e sed -i cambia l'inode,
+# quindi il container continuerebbe a vedere il file vecchio anche dopo il restart (README, trappola 7).
+sed "s#frame-src 'self' https://\*.intercomcdn.com#frame-src 'self' blob: https://*.intercomcdn.com#" nginx.conf.bak-v150 > /tmp/nginx.conf.new
+sudo sh -c 'cat /tmp/nginx.conf.new > nginx.conf'
+docker exec atlas_nginx grep -o "frame-src[^;]*" /etc/nginx/conf.d/default.conf   # deve gia' contenere blob:
 diff nginx.conf.bak-v150 nginx.conf        # una sola riga cambiata, solo con "blob: " aggiunto
 ```
 
@@ -167,7 +171,7 @@ La v1.5.0 parte anche sul DB già migrato (verificato): basta tornare ai vecchi 
 
 ```bash
 cp docker-compose.yml.bak-v150 docker-compose.yml
-cp nginx.conf.bak-v150 nginx.conf
+sudo sh -c 'cat nginx.conf.bak-v150 > nginx.conf'   # in place, come sopra
 docker compose up -d --no-deps api frontend
 docker compose restart nginx
 ```
