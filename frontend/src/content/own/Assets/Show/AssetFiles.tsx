@@ -1,4 +1,7 @@
-import { Box, Card, Grid } from '@mui/material';
+import { Box, Button, Card, Grid } from '@mui/material';
+import FolderOpenTwoToneIcon from '@mui/icons-material/FolderOpenTwoTone';
+import { useNavigate } from 'react-router-dom';
+import { getFileLibraryUrl } from '../../../../utils/urlPaths';
 import { useTranslation } from 'react-i18next';
 import CustomDataGrid from '../../components/CustomDatagrid';
 import {
@@ -22,7 +25,9 @@ interface PropsType {
 const AssetFiles = ({ asset }: PropsType) => {
   const { t }: { t: any } = useTranslation();
   const dispatch = useDispatch();
-  const { hasEditPermission, hasDeletePermission } = useAuth();
+  const { hasEditPermission, hasDeletePermission, hasViewPermission } =
+    useAuth();
+  const navigate = useNavigate();
 
   const handleDelete = (id: number) => {
     if (window.confirm(t('confirm_delete_file_asset'))) {
@@ -63,6 +68,18 @@ const AssetFiles = ({ asset }: PropsType) => {
   return (
     <Box sx={{ px: 4 }}>
       <Grid container spacing={2}>
+        {hasViewPermission(PermissionEntity.FILES) && (
+          <Grid item xs={12} display="flex" justifyContent="flex-end">
+            <Button
+              startIcon={<FolderOpenTwoToneIcon fontSize="small" />}
+              onClick={() =>
+                navigate(getFileLibraryUrl('ASSET', asset.id, asset.name))
+              }
+            >
+              {t('dc_all_documents')}
+            </Button>
+          </Grid>
+        )}
         <Grid item xs={12}>
           <Card sx={{ p: 2 }}>
             <Box sx={{ width: '95%' }}>

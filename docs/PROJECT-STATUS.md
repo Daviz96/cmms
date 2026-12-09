@@ -1,7 +1,7 @@
 # Atlas CMMS self-hosted — Stato del progetto & Changelog
 
 > **Documento master di stato.** Snapshot dello stato reale (produzione) + storico delle versioni.
-> Aggiornato: **2026-09-18**. Deployment live: `https://cmms.firmabratex.pl` (LAN-only dietro Caddy, TLS wildcard).
+> Aggiornato: **2026-12-09**. Deployment live: `https://cmms.firmabratex.pl` (LAN-only dietro Caddy, TLS wildcard).
 > Fork: `Daviz96/cmms`, branch **`self-hosted`** = **default branch** (dal 2026-09-17; `main` eliminato perche' congelato al punto di fork e senza commit esclusivi). Sul fork resta **solo** `self-hosted`: i 28 branch ereditati da upstream sono stati eliminati (verificati identici). GitHub Actions **disabilitate**: il workflow ereditato da upstream pubblica immagini `intelloop/*` e deploya su Koyeb/Netlify, roba non nostra. Immagini: Docker Hub `dablio96/self-hosted-cmms-*`.
 > Fotografia puntuale del giorno: [project-snapshot-2026-09-07.md](project-snapshot-2026-09-07.md).
 
@@ -11,10 +11,10 @@
 
 | Componente | Immagine / versione | Stato |
 |---|---|---|
-| **Backend** (`atlas-cmms-backend`) | `dablio96/self-hosted-cmms-backend:self-hosted-v1.3.0` | ✅ live (asset visibility scoping) |
-| **Frontend** (`atlas-cmms-frontend`) | `dablio96/self-hosted-cmms-frontend:self-hosted-v1.3.0` | ✅ live (asset list flat per ruoli ristretti) |
+| **Backend** (`atlas-cmms-backend`) | `dablio96/self-hosted-cmms-backend:self-hosted-v1.6.0` | ✅ live dal 2026-11-27 (centro documentale, periodo di prova) |
+| **Frontend** (`atlas-cmms-frontend`) | `dablio96/self-hosted-cmms-frontend:self-hosted-v1.6.0` | ✅ live dal 2026-11-27 |
 | **DB** (`atlas_db`) | `postgres:16-alpine` | ✅ dati preservati |
-| **Storage** (`atlas_minio`) | `minio/...2025-04-22` | ✅ |
+| **Storage** (`atlas_minio`) | `pgsty/minio:RELEASE.2026-08-04` (pinnato per digest) | ✅ dal 2026-12-08 (era `minio/minio:…2025-04-22`, CVE-2025-62506) |
 | **Ingress interno** (`atlas_nginx`) | `nginx:1.27-alpine` | ✅ solo `80/tcp` interno (nessuna porta host) |
 | **Reverse proxy** | `caddy:2` (`/srv/docker/proxy`) | ✅ TLS wildcard |
 | **Licensing** | `LICENSING_SELF_HOSTED_MODE=true` | ✅ `SELF_HOSTED` (34 entitlement) |
@@ -49,13 +49,17 @@ Ordine cronologico. "Deploy" = attivo in produzione.
 
 | **v1.5.0** | **Portale zgłoszeń: due migliorie al form.** (1) Il campo titolo ha ora **due modalità di etichetta** selezionabili dalla configurazione: classica *Tytuł zgłoszenia* oppure **Stanowisko/maszyna/inne**, più chiara su cosa scrivere. (2) Nuovo campo attivabile **Miejsce**: il segnalante **scrive** il luogo invece di sceglierlo dalla lista, per cose che in anagrafica non esistono ("Magazyn 1", "damska toaleta"); il valore va **in testa alla descrizione**, perché `Request` non ha una colonna di testo libero per un luogo. Nessuna migrazione DB. Corretto anche un difetto upstream: `show_options`/`hide_options` mancavano da tutte le traduzioni e il tooltip mostrava la chiave grezza. | `534d0566`,`56d2119d` | ⏳ `-rc2` provata sul LAN, deploy della versione piena da fare |
 
+| **v1.6.0** | **Centro documentale (Pliki).** Schede Dokumenty/Zdjęcia/Wszystkie, ricerca senza accenti su titolo/nome/descrizione, filtri location → categoria asset → entità (ricerca lato server), **collegamenti ricavati** (i documenti di WO/zgłoszenia/konserwacje compaiono cercando per asset/location), **categorie documento gestite dall'azienda** (Kategorie → Dokumenty: aggiungi/rinomina/elimina, eliminazione bloccata se usata; 13 voci polacche di partenza: DTR, UDT, CE, BHP, CNC…), formato dall'estensione, autore, date; orfani solo per admin. Upload con **titolo/descrizione/categoria/collegamenti** (il file mantiene il nome originale, poi rinominabile anche dal web), pannello di dettaglio con anteprima, collegamenti aggiungi/rimuovi. **Download col nome originale** (lettere polacche comprese). Migrazione additiva (`document_category` + seed, `file.title/description/document_category_id` + 11 indici). Dettaglio: [document-center-v1.6.0.md](document-center-v1.6.0.md) | `82132ed1`..`9d70f458` (branch `feature/document-center`, pushato, **non mergiato**) | ✅ in produzione dal 2026-11-27 (backend = `-rc2`, frontend = `-rc3`, stesso digest), mergiata il 2026-12-09, tag `self-hosted-v1.6.0` |
+| **v1.6.1** | **Sicurezza del portale e ritocchi.** IP reale del client in `nginx.conf` (il rate limit per IP era condiviso da tutti: l'ultima voce di `X-Forwarded-For` era Caddy); reCAPTCHA anche sull'upload del portale; più foto nel portale (la prima è l'immagine, le altre allegati); messaggi dell'upload tradotti; il portale non chiama più `/api/license/state`; `server_tokens off`; CSP solo Google; compose pinnato per digest. Nessuna migrazione DB. Dettaglio: [v1.6.1-sicurezza-portale.md](v1.6.1-sicurezza-portale.md) | branch `feature/document-center` (non mergiato) | ✅ installata il 2026-12-09 (suite 1918/0/0, portale, email e CSP verificati), mergiata, tag `self-hosted-v1.6.1` |
+| **v1.6.2** | **Cache del browser** (solo `nginx.conf`): `index.html` e le pagine `no-cache`, bundle con hash un anno `immutable`. Dopo la v1.6.1 il browser teneva l'`index.html` vecchio (nessun `Cache-Control`) e caricava il bundle della v1.6.0. Dettaglio: [v1.6.1-sicurezza-portale.md](v1.6.1-sicurezza-portale.md) §11 | branch `feature/document-center` | ✅ installata il 2026-12-09, tag `self-hosted-v1.6.2` |
+
 **Compose di produzione:** i tag delle immagini sono scritti **esplicitamente** nelle righe `image:`
 di `api` e `frontend` (niente `ATLAS_VERSION`): due righe indipendenti, perche' le release non sono
 sempre sincronizzate. Il commit che tocca quelle righe e' il registro del deploy.
 
-**Immagini Docker Hub:** backend `v1.0.0..v1.2.1`, `v1.3.0`, `v1.4.0`, **`v1.5.0`**; frontend `v1.0.2`, `v1.1.0`, `v1.2.0`, `v1.2.2`, `v1.3.0`, `v1.4.0`, **`v1.5.0`**
-(il frontend è cambiato solo in quei punti; `v1.2.1` fu solo backend). **`latest`** (backend+frontend) → **`v1.5.0`**
-(2026-09-18). Tag git: `self-hosted-v1.0.0`, `self-hosted-v1.3.0`, `self-hosted-v1.4.0`, **`self-hosted-v1.5.0`**
+**Immagini Docker Hub:** backend `v1.0.0..v1.2.1`, `v1.3.0`, `v1.4.0`, `v1.5.0`, `v1.6.0` (+ `v1.6.0-rc2`), **`v1.6.1`** (+ `-rc1`); frontend `v1.0.2`, `v1.1.0`, `v1.2.0`, `v1.2.2`, `v1.3.0`, `v1.4.0`, `v1.5.0`, `v1.6.0` (+ `v1.6.0-rc3`), **`v1.6.1`** (+ `-rc1`)
+(il frontend è cambiato solo in quei punti; `v1.2.1` fu solo backend; la v1.6.2 è solo `nginx.conf`). **`latest`** (backend+frontend) → **`v1.6.1`**
+(2026-12-09). Tag git: `self-hosted-v1.0.0`, `self-hosted-v1.3.0`, `self-hosted-v1.4.0`, `self-hosted-v1.5.0`, `self-hosted-v1.6.0`, `self-hosted-v1.6.1`, **`self-hosted-v1.6.2`**
 (le altre = commit + tag immagine).
 
 **Prassi di rilascio:** si pubblica una `-rcN`, la si prova sul LAN, poi la si ritagga con la versione piena e si

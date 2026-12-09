@@ -1,51 +1,95 @@
 import { Helmet } from 'react-helmet-async';
 import {
+  Badge,
   Box,
   Button,
   Card,
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  Grid,
+  Chip,
+  CircularProgress,
+  Collapse,
+  ImageList,
+  ImageListItem,
+  ImageListItemBar,
   Stack,
+  Tab,
+  Tabs,
+  Tooltip,
   Typography
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { useContext, useEffect, useState } from 'react';
-import { TitleContext } from '../../../contexts/TitleContext';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import debounce from 'lodash.debounce';
+import { createColumnHelper } from '@tanstack/react-table';
 import DeleteTwoToneIcon from '@mui/icons-material/DeleteTwoTone';
 import EditTwoToneIcon from '@mui/icons-material/EditTwoTone';
+import DownloadTwoToneIcon from '@mui/icons-material/DownloadTwoTone';
+import AddTwoToneIcon from '@mui/icons-material/AddTwoTone';
+import FilterListTwoToneIcon from '@mui/icons-material/FilterListTwoTone';
+import { TitleContext } from '../../../contexts/TitleContext';
+import { CompanySettingsContext } from '../../../contexts/CompanySettingsContext';
+import { CustomSnackBarContext } from '../../../contexts/CustomSnackBarContext';
 import CustomDatagrid2, {
   CustomDatagridColumn2
 } from '../components/CustomDatagrid2';
-import AddTwoToneIcon from '@mui/icons-material/AddTwoTone';
-import { CompanySettingsContext } from '../../../contexts/CompanySettingsContext';
 import { useDispatch, useSelector } from '../../../store';
+import { deleteFile, getFileLibrary } from '../../../slices/file';
 import {
-  addFiles,
-  clearSingleFile,
-  deleteFile,
-  editFile,
-  getFiles,
-  getSingleFile
-} from '../../../slices/file';
-import { IField } from '../type';
-import Form from '../components/form';
-import * as Yup from 'yup';
-import File from '../../../models/owns/file';
+  FileEntityType,
+  fileEntityTypes,
+  FileLibraryCriteria,
+  FileLibraryItem,
+  FileLibraryView
+} from '../../../models/owns/file';
 import useAuth from '../../../hooks/useAuth';
 import { PermissionEntity } from '../../../models/owns/role';
 import PermissionErrorMessage from '../components/PermissionErrorMessage';
 import { PlanFeature } from '../../../models/owns/subscriptionPlan';
 import FeatureErrorMessage from '../components/FeatureErrorMessage';
 import ConfirmDialog from '../components/ConfirmDialog';
-import { CustomSnackBarContext } from '../../../contexts/CustomSnackBarContext';
-import NoRowsMessageWrapper from '../components/NoRowsMessageWrapper';
-import { useParams } from 'react-router-dom';
-import { SearchCriteria } from '../../../models/owns/page';
-import { isNumeric } from '../../../utils/validators';
-import { createColumnHelper } from '@tanstack/react-table';
+import SearchInput from '../components/SearchInput';
 import useTableState from '../../../hooks/useTableState';
+import AssociationChips from './AssociationChips';
+import FileLibraryFilters, {
+  emptyFilters,
+  UNCATEGORIZED,
+  LibraryFilters
+} from './FileLibraryFilters';
+import UploadDocumentsDialog from './UploadDocumentsDialog';
+import EditDocumentDialog from './EditDocumentDialog';
+import FileDetailsDrawer from './FileDetailsDrawer';
+import { useDocumentCategories } from './DocumentCategorySelect';
+import { entityTypeLabelKey, formatIcon } from './documentCenter';
+import { PendingLink } from './LinksEditor';
+
+interface Paging {
+  pageNum: number;
+  pageSize: number;
+  sortField?: string;
+  direction?: 'ASC' | 'DESC';
+  filterFields: [];
+}
+
+const toInstant = (date: string, endOfDay: boolean) =>
+  date
+    ? new Date(
+        `${date}T${endOfDay ? '23:59:59.999' : '00:00:00'}`
+      ).toISOString()
+    : undefined;
+
+/** Filters from the URL, e.g. /app/files?entityType=ASSET&entityId=12&entityLabel=Pressa%2001 */
+const filtersFromUrl = (params: URLSearchParams): LibraryFilters => {
+  const type = params.get('entityType') as FileEntityType;
+  const id = Number(params.get('entityId'));
+  if (type && fileEntityTypes.includes(type) && id) {
+    return {
+      ...emptyFilters,
+      entityType: type,
+      entity: { id, label: params.get('entityLabel') ?? `#${id}` }
+    };
+  }
+  return emptyFilters;
+};
 
 function Files() {
   const { t }: { t: any } = useTranslation();
@@ -54,28 +98,43 @@ function Files() {
     CompanySettingsContext
   );
   const { showSnackBar } = useContext(CustomSnackBarContext);
-  const { files, loadingGet, singleFile } = useSelector((state) => state.files);
-  const [openDrawerFromUrl, setOpenDrawerFromUrl] = useState<boolean>(false);
-  const [criteria, setCriteria] = useState<SearchCriteria>({
-    filterFields: [],
-    pageSize: 10,
+  const dispatch = useDispatch();
+  const { library, loadingLibrary } = useSelector((state) => state.files);
+  const { categories: documentCategories } = useDocumentCategories();
+  const {
+    user,
+    hasViewPermission,
+    hasEditPermission,
+    hasCreatePermission,
+    hasDeletePermission,
+    hasFeature
+  } = useAuth();
+  const [searchParams] = useSearchParams();
+  const [view, setView] = useState<FileLibraryView>('DOCUMENTS');
+  const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState<LibraryFilters>(() =>
+    filtersFromUrl(searchParams)
+  );
+  const [showFilters, setShowFilters] = useState<boolean>(
+    () => !!searchParams.get('entityType')
+  );
+  const [paging, setPaging] = useState<Paging>({
     pageNum: 0,
-    direction: 'DESC'
+    pageSize: 10,
+    direction: 'DESC',
+    sortField: 'createdAt',
+    filterFields: []
   });
-  const { fileId } = useParams();
-  const [openAddModal, setOpenAddModal] = useState<boolean>(false);
-  const [openUpdateModal, setOpenUpdateModal] = useState<boolean>(false);
-  const [openDelete, setOpenDelete] = useState<boolean>(false);
-  const [currentFile, setCurrentFile] = useState<File>();
+  const [openUpload, setOpenUpload] = useState(false);
+  const [editing, setEditing] = useState<FileLibraryItem>(null);
+  const [deleting, setDeleting] = useState<FileLibraryItem>(null);
+  const [detailsId, setDetailsId] = useState<number>(null);
+  const isAdmin = user?.role?.code === 'ADMIN';
 
   const fieldMapping: Record<string, string> = {
-    id: 'id',
     name: 'name',
-    createdBy: 'createdBy',
     createdAt: 'createdAt'
   };
-
-  // Use the table state hook for TanStack Table
   const {
     sorting,
     setSorting,
@@ -90,97 +149,247 @@ function Files() {
     pinnedColumns,
     setPinnedColumns
   } = useTableState({
-    prefix: 'files',
+    prefix: 'fileLibrary',
     initialSorting: [],
-    initialPagination: {
-      pageSize: criteria.pageSize,
-      pageIndex: criteria.pageNum
-    },
-    setCriteria,
+    initialPagination: { pageSize: paging.pageSize, pageIndex: 0 },
+    setCriteria: setPaging as any,
     fieldMapping
   });
-  const handleOpenDelete = (id: number) => {
-    setCurrentFile(files.content.find((file) => file.id === id));
-    setOpenDelete(true);
-  };
-  const handleDelete = (id: number) => {
-    dispatch(deleteFile(id)).then(onDeleteSuccess).catch(onDeleteFailure);
-    setOpenDelete(false);
-  };
 
-  const handleRename = (id: number) => {
-    setCurrentFile(files.content.find((file) => file.id === id));
-    setOpenUpdateModal(true);
-  };
-  const onDeleteSuccess = () => {
-    showSnackBar(t('file_delete_success'), 'success');
-  };
-  const onDeleteFailure = (err) =>
-    showSnackBar(t('file_delete_failure'), 'error');
-
-  const {
-    hasViewPermission,
-    hasEditPermission,
-    hasCreatePermission,
-    hasDeletePermission,
-    hasFeature
-  } = useAuth();
-  const dispatch = useDispatch();
   useEffect(() => {
     setTitle(t('files'));
   }, []);
 
   useEffect(() => {
-    if (fileId && isNumeric(fileId)) {
-      dispatch(getSingleFile(Number(fileId)));
+    const next = filtersFromUrl(searchParams);
+    if (next.entity) {
+      setFilters(next);
+      setShowFilters(true);
     }
-  }, [fileId]);
+  }, [searchParams]);
 
-  useEffect(() => {
-    if (hasViewPermission(PermissionEntity.FILES)) dispatch(getFiles(criteria));
-  }, [criteria]);
-
-  //see changes in ui on edit
-  useEffect(() => {
-    if (singleFile || files.content.length) {
-      const currentInContent = files.content.find(
-        (file) => file.id === currentFile?.id
-      );
-      const updatedFile = currentInContent ?? singleFile;
-      if (updatedFile) {
-        if (openDrawerFromUrl) {
-          setCurrentFile(updatedFile);
-        } else {
-          //TODO
-          // handleOpenDrawer(updatedFile);
-          setOpenDrawerFromUrl(true);
-        }
-      }
-    }
-    return () => {
-      dispatch(clearSingleFile());
-    };
-  }, [singleFile, files]);
-
-  const columnHelper = createColumnHelper<File>();
-
-  const columns: CustomDatagridColumn2<File>[] = [
-    columnHelper.accessor('id', {
-      id: 'id',
-      header: () => t('id'),
-      cell: (info) => info.getValue() || '',
-      size: 80
+  const criteria: FileLibraryCriteria = useMemo(
+    () => ({
+      query: query || undefined,
+      view: filters.orphansOnly ? 'ALL' : view,
+      categoryIds: filters.categories.filter((id) => id !== UNCATEGORIZED),
+      uncategorized: filters.categories.includes(UNCATEGORIZED),
+      formats: filters.formats,
+      createdBy: filters.createdBy.map((u) => u.id),
+      createdFrom: toInstant(filters.createdFrom, false),
+      createdTo: toInstant(filters.createdTo, true),
+      entityType: filters.entityType || undefined,
+      entityId:
+        filters.entityType && filters.entity ? filters.entity.id : undefined,
+      locationId: filters.location?.id,
+      assetCategoryId: filters.assetCategory?.id,
+      includeDerived: filters.includeDerived,
+      includeChildren: filters.includeChildren,
+      unlinkedOnly: filters.unlinkedOnly,
+      orphansOnly: filters.orphansOnly,
+      pageNum: paging.pageNum,
+      pageSize: view === 'PHOTOS' ? 24 : paging.pageSize,
+      sortField:
+        (paging.sortField as FileLibraryCriteria['sortField']) ?? 'createdAt',
+      direction: paging.direction ?? 'DESC'
     }),
+    [query, view, filters, paging]
+  );
+
+  const refresh = () => {
+    if (hasViewPermission(PermissionEntity.FILES))
+      dispatch(getFileLibrary(criteria)).catch((err) =>
+        showSnackBar(t('dc_search_failure'), 'error')
+      );
+  };
+
+  useEffect(refresh, [criteria]);
+
+  // Back to the first page whenever the search changes.
+  const paginationRef = useRef(pagination);
+  paginationRef.current = pagination;
+  const resetPage = () =>
+    setPagination({ ...paginationRef.current, pageIndex: 0 });
+  const updateFilters = (next: LibraryFilters) => {
+    setFilters(next);
+    resetPage();
+  };
+  const debouncedQuery = useMemo(
+    () =>
+      debounce((event) => {
+        setQuery(event.target.value?.trim() ?? '');
+        resetPage();
+      }, 500),
+    []
+  );
+
+  const details = library.content.find((file) => file.id === detailsId) ?? null;
+
+  const onDelete = (file: FileLibraryItem) => {
+    dispatch(deleteFile(file.id))
+      .then(() => {
+        showSnackBar(t('file_delete_success'), 'success');
+        setDetailsId(null);
+        refresh();
+      })
+      .catch(() => showSnackBar(t('file_delete_failure'), 'error'));
+    setDeleting(null);
+  };
+
+  const activeChips: { key: string; label: string; onDelete: () => void }[] =
+    [];
+  if (filters.location)
+    activeChips.push({
+      key: 'location',
+      label: `${t('location')}: ${filters.location.name}`,
+      onDelete: () => updateFilters({ ...filters, location: null })
+    });
+  if (filters.assetCategory)
+    activeChips.push({
+      key: 'assetCategory',
+      label: `${t('dc_asset_category')}: ${filters.assetCategory.name}`,
+      onDelete: () => updateFilters({ ...filters, assetCategory: null })
+    });
+  if (filters.entityType)
+    activeChips.push({
+      key: 'entity',
+      label: `${t(entityTypeLabelKey[filters.entityType])}: ${
+        filters.entity?.label ?? t('dc_any')
+      }`,
+      onDelete: () =>
+        updateFilters({ ...filters, entityType: '', entity: null })
+    });
+  filters.categories.forEach((category) =>
+    activeChips.push({
+      key: `cat-${category}`,
+      label:
+        category === UNCATEGORIZED
+          ? t('dc_uncategorized')
+          : documentCategories.find((c) => c.id === category)?.name ??
+            `#${category}`,
+      onDelete: () =>
+        updateFilters({
+          ...filters,
+          categories: filters.categories.filter((c) => c !== category)
+        })
+    })
+  );
+  filters.formats.forEach((format) =>
+    activeChips.push({
+      key: `fmt-${format}`,
+      label: t(`file_format.${format}`),
+      onDelete: () =>
+        updateFilters({
+          ...filters,
+          formats: filters.formats.filter((f) => f !== format)
+        })
+    })
+  );
+  filters.createdBy.forEach((u) =>
+    activeChips.push({
+      key: `user-${u.id}`,
+      label: `${t('uploaded_by')}: ${u.name}`,
+      onDelete: () =>
+        updateFilters({
+          ...filters,
+          createdBy: filters.createdBy.filter((x) => x.id !== u.id)
+        })
+    })
+  );
+  if (filters.createdFrom || filters.createdTo)
+    activeChips.push({
+      key: 'dates',
+      label: `${t('uploaded_on')}: ${filters.createdFrom || '…'} – ${
+        filters.createdTo || '…'
+      }`,
+      onDelete: () =>
+        updateFilters({ ...filters, createdFrom: '', createdTo: '' })
+    });
+  if (filters.unlinkedOnly)
+    activeChips.push({
+      key: 'unlinked',
+      label: t('dc_unlinked_only'),
+      onDelete: () => updateFilters({ ...filters, unlinkedOnly: false })
+    });
+  if (filters.orphansOnly)
+    activeChips.push({
+      key: 'orphans',
+      label: t('dc_orphans_only'),
+      onDelete: () => updateFilters({ ...filters, orphansOnly: false })
+    });
+
+  const initialLinks: PendingLink[] =
+    filters.entityType && filters.entity
+      ? [
+          {
+            entityType: filters.entityType,
+            entityId: filters.entity.id,
+            label: filters.entity.label
+          }
+        ]
+      : [];
+
+  const columnHelper = createColumnHelper<FileLibraryItem>();
+  const columns: CustomDatagridColumn2<FileLibraryItem>[] = [
     columnHelper.accessor('name', {
       id: 'name',
       header: () => t('name'),
-      cell: (info) => <Box sx={{ fontWeight: 'bold' }}>{info.getValue()}</Box>,
-      size: 200
+      cell: (info) => {
+        const file = info.row.original;
+        return (
+          <Box display="flex" alignItems="center" gap={1} minWidth={0}>
+            {formatIcon(file.format)}
+            <Box minWidth={0}>
+              <Typography
+                variant="body2"
+                fontWeight="bold"
+                noWrap
+                title={file.title || file.name}
+              >
+                {file.title || file.name}
+              </Typography>
+              {file.title && file.title !== file.name && (
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  noWrap
+                  title={file.name}
+                  display="block"
+                >
+                  {file.name}
+                </Typography>
+              )}
+            </Box>
+          </Box>
+        );
+      },
+      size: 300
+    }),
+    columnHelper.accessor('category', {
+      id: 'category',
+      header: () => t('category'),
+      enableSorting: false,
+      cell: (info) =>
+        info.getValue() ? (
+          <Chip size="small" label={info.getValue().name} />
+        ) : (
+          ''
+        ),
+      size: 170
+    }),
+    columnHelper.accessor('associations', {
+      id: 'associations',
+      header: () => t('dc_linked_to'),
+      enableSorting: false,
+      cell: (info) => <AssociationChips associations={info.getValue()} />,
+      size: 320
     }),
     columnHelper.accessor('createdBy', {
       id: 'createdBy',
       header: () => t('uploaded_by'),
-      cell: (info) => getUserNameById(info.getValue()),
+      enableSorting: false,
+      cell: (info) =>
+        info.row.original.createdByName ?? getUserNameById(info.getValue()),
       size: 150
     }),
     columnHelper.accessor('createdAt', {
@@ -196,217 +405,304 @@ function Files() {
         const file = info.row.original;
         const canEdit = hasEditPermission(PermissionEntity.FILES, file);
         const canDelete = hasDeletePermission(PermissionEntity.FILES, file);
-
-        if (!canEdit && !canDelete) return null;
-
         return (
           <Stack direction="row" spacing={1}>
-            {canEdit && (
-              <EditTwoToneIcon
+            <Tooltip title={t('download')}>
+              <DownloadTwoToneIcon
                 fontSize="small"
                 color="primary"
                 sx={{ cursor: 'pointer' }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleRename(file.id);
+                onClick={(event) => {
+                  event.stopPropagation();
+                  window.location.href = file.downloadUrl ?? file.url;
                 }}
               />
+            </Tooltip>
+            {canEdit && (
+              <Tooltip title={t('edit')}>
+                <EditTwoToneIcon
+                  fontSize="small"
+                  color="primary"
+                  sx={{ cursor: 'pointer' }}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setEditing(file);
+                  }}
+                />
+              </Tooltip>
             )}
             {canDelete && (
-              <DeleteTwoToneIcon
-                fontSize="small"
-                color="error"
-                sx={{ cursor: 'pointer' }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleOpenDelete(file.id);
-                }}
-              />
+              <Tooltip title={t('to_delete')}>
+                <DeleteTwoToneIcon
+                  fontSize="small"
+                  color="error"
+                  sx={{ cursor: 'pointer' }}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setDeleting(file);
+                  }}
+                />
+              </Tooltip>
             )}
           </Stack>
         );
       },
-      size: 100
+      size: 120
     })
   ];
-  const fields: Array<IField> = [
-    {
-      name: 'files',
-      type: 'file',
-      label: t('files'),
-      fileType: 'file',
-      multiple: true
-    }
-  ];
-  const updateFields: Array<IField> = [
-    {
-      name: 'name',
-      type: 'text',
-      label: t('name'),
-      required: true
-    }
-  ];
-  const shape = {
-    files: Yup.array().required(t('required_files'))
-  };
-  const updateShape = {
-    name: Yup.string().required(t('required_file_name'))
-  };
-  const renderAddModal = () => {
-    return (
-      <Dialog
-        fullWidth
-        maxWidth="sm"
-        open={openAddModal}
-        onClose={() => setOpenAddModal(false)}
-      >
-        <DialogTitle
-          sx={{
-            p: 3
-          }}
-        >
-          <Typography variant="h4" gutterBottom>
-            {t('add_files')}
-          </Typography>
-        </DialogTitle>
-        <DialogContent
-          dividers
-          sx={{
-            p: 3
-          }}
-        >
-          <Form
-            fields={fields}
-            validation={Yup.object().shape(shape)}
-            submitText={t('add')}
-            values={{}}
-            onChange={({ field, e }) => {}}
-            onSubmit={async (values) => {
-              return dispatch(addFiles(values.files)).then(() =>
-                setOpenAddModal(false)
-              );
-            }}
-          />
-        </DialogContent>
-      </Dialog>
-    );
-  };
-  const renderUpdateModal = () => {
-    return (
-      <Dialog
-        fullWidth
-        maxWidth="sm"
-        open={openUpdateModal}
-        onClose={() => setOpenUpdateModal(false)}
-      >
-        <DialogTitle
-          sx={{
-            p: 3
-          }}
-        >
-          <Typography variant="h4" gutterBottom>
-            {t('edit_file')}
-          </Typography>
-        </DialogTitle>
-        <DialogContent
-          dividers
-          sx={{
-            p: 3
-          }}
-        >
-          <Form
-            fields={updateFields}
-            validation={Yup.object().shape(updateShape)}
-            submitText={t('save')}
-            values={{ ...currentFile }}
-            onChange={({ field, e }) => {}}
-            onSubmit={async (values) => {
-              return dispatch(
-                editFile(currentFile.id, { ...currentFile, name: values.name })
-              ).then(() => setOpenUpdateModal(false));
-            }}
-          />
-        </DialogContent>
-      </Dialog>
-    );
-  };
-  if (hasFeature(PlanFeature.FILE)) {
-    if (hasViewPermission(PermissionEntity.FILES))
-      return (
+
+  const renderGallery = () => (
+    <Box p={2}>
+      {loadingLibrary && !library.content.length ? (
+        <Box display="flex" justifyContent="center" p={4}>
+          <CircularProgress />
+        </Box>
+      ) : library.content.length ? (
         <>
-          <Helmet>
-            <title>{t('files')}</title>
-          </Helmet>
-          <Box justifyContent="center" alignItems="stretch" paddingX={4}>
-            {hasCreatePermission(PermissionEntity.FILES) && (
-              <Box
-                display="flex"
-                flexDirection="row"
-                justifyContent="right"
-                alignItems="center"
+          <ImageList cols={4} gap={12} sx={{ m: 0 }}>
+            {library.content.map((file) => (
+              <ImageListItem
+                key={file.id}
+                sx={{ cursor: 'pointer', borderRadius: 1, overflow: 'hidden' }}
+                onClick={() => setDetailsId(file.id)}
               >
-                <Button
-                  startIcon={<AddTwoToneIcon />}
-                  onClick={() => setOpenAddModal(true)}
-                  sx={{ my: 1 }}
-                  variant="contained"
-                >
-                  {t('file')}
-                </Button>
-              </Box>
-            )}
-            <Card
-              sx={{
-                py: 2,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'space-between'
-              }}
-            >
-              <Box sx={{ width: '95%' }}>
-                <CustomDatagrid2
-                  columns={columns}
-                  data={files.content}
-                  loading={loadingGet}
-                  pagination={pagination}
-                  onPaginationChange={setPagination}
-                  totalRows={files.totalElements}
-                  pageSizeOptions={[10, 20, 50]}
-                  sorting={sorting}
-                  onSortingChange={setSorting}
-                  columnOrder={columnOrder}
-                  onColumnOrderChange={setColumnOrder}
-                  columnSizing={columnSizing}
-                  onColumnSizingChange={setColumnSizing}
-                  columnVisibility={columnVisibility}
-                  onColumnVisibilityChange={setColumnVisibility}
-                  onRowClick={(row) => window.open(row.url, '_blank')}
-                  noRowsMessage={t('noRows.file.message')}
-                  noRowsAction={t('noRows.file.action')}
-                  enableColumnReordering
-                  enableColumnResizing
-                  pinnedColumns={pinnedColumns}
-                  onPinnedColumnsChange={setPinnedColumns}
+                <img
+                  src={file.url}
+                  alt={file.title || file.name}
+                  loading="lazy"
+                  style={{ height: 180, objectFit: 'cover' }}
                 />
-              </Box>
-            </Card>
+                <ImageListItemBar
+                  title={file.title || file.name}
+                  subtitle={getFormattedDate(file.createdAt, true)}
+                />
+              </ImageListItem>
+            ))}
+          </ImageList>
+          <Box
+            display="flex"
+            justifyContent="space-between"
+            alignItems="center"
+            mt={2}
+          >
+            <Typography variant="body2" color="text.secondary">
+              {t('dc_results', { count: library.totalElements })}
+            </Typography>
+            <Stack direction="row" spacing={1}>
+              <Button
+                disabled={paging.pageNum === 0}
+                onClick={() =>
+                  setPagination({
+                    ...pagination,
+                    pageIndex: pagination.pageIndex - 1
+                  })
+                }
+              >
+                ‹
+              </Button>
+              <Button
+                disabled={library.last}
+                onClick={() =>
+                  setPagination({
+                    ...pagination,
+                    pageIndex: pagination.pageIndex + 1
+                  })
+                }
+              >
+                ›
+              </Button>
+            </Stack>
           </Box>
-          <ConfirmDialog
-            open={openDelete}
-            onCancel={() => {
-              setOpenDelete(false);
-            }}
-            onConfirm={() => handleDelete(currentFile?.id)}
-            confirmText={t('to_delete')}
-            question={t('confirm_delete_file')}
-          />
-          {renderAddModal()}
-          {renderUpdateModal()}
         </>
-      );
-    else return <PermissionErrorMessage message={'no_access_files'} />;
-  } else return <FeatureErrorMessage message={'upgrade_files'} />;
+      ) : (
+        <Typography align="center" color="text.secondary" p={4}>
+          {activeChips.length || query ? t('dc_no_results') : t('dc_no_photos')}
+        </Typography>
+      )}
+    </Box>
+  );
+
+  if (!hasFeature(PlanFeature.FILE))
+    return <FeatureErrorMessage message={'upgrade_files'} />;
+  if (!hasViewPermission(PermissionEntity.FILES))
+    return <PermissionErrorMessage message={'no_access_files'} />;
+
+  return (
+    <>
+      <Helmet>
+        <title>{t('files')}</title>
+      </Helmet>
+      <Box justifyContent="center" alignItems="stretch" paddingX={4}>
+        <Box
+          my={1}
+          display="flex"
+          flexDirection="row"
+          flexWrap="wrap"
+          gap={1}
+          justifyContent="space-between"
+          alignItems="center"
+        >
+          <Box display="flex" gap={1} alignItems="center" flexWrap="wrap">
+            <SearchInput onChange={debouncedQuery} />
+            <Badge color="primary" badgeContent={activeChips.length}>
+              <Button
+                variant={showFilters ? 'contained' : 'outlined'}
+                startIcon={<FilterListTwoToneIcon />}
+                onClick={() => setShowFilters(!showFilters)}
+              >
+                {t('filters')}
+              </Button>
+            </Badge>
+            {activeChips.length > 0 && (
+              <Button onClick={() => updateFilters(emptyFilters)}>
+                {t('reset_filters')}
+              </Button>
+            )}
+          </Box>
+          {hasCreatePermission(PermissionEntity.FILES) && (
+            <Button
+              startIcon={<AddTwoToneIcon />}
+              onClick={() => setOpenUpload(true)}
+              variant="contained"
+            >
+              {t('file')}
+            </Button>
+          )}
+        </Box>
+        <Card sx={{ mb: 2 }}>
+          <Tabs
+            value={filters.orphansOnly ? 'ALL' : view}
+            onChange={(_event, value) => {
+              setView(value);
+              resetPage();
+            }}
+            sx={{ px: 2 }}
+          >
+            <Tab
+              value="DOCUMENTS"
+              label={t('dc_tab_documents')}
+              disabled={filters.orphansOnly}
+            />
+            <Tab
+              value="PHOTOS"
+              label={t('dc_tab_photos')}
+              disabled={filters.orphansOnly}
+            />
+            <Tab value="ALL" label={t('dc_tab_all')} />
+          </Tabs>
+          <Collapse in={showFilters} unmountOnExit={false}>
+            <FileLibraryFilters
+              filters={filters}
+              onChange={updateFilters}
+              isAdmin={isAdmin}
+            />
+          </Collapse>
+          {activeChips.length > 0 && (
+            <Box display="flex" flexWrap="wrap" gap={1} px={2} pb={2}>
+              {activeChips.map((chip) => (
+                <Chip
+                  key={chip.key}
+                  label={chip.label}
+                  onDelete={chip.onDelete}
+                  color="primary"
+                  variant="outlined"
+                />
+              ))}
+            </Box>
+          )}
+        </Card>
+        {filters.orphansOnly && (
+          <Typography variant="body2" color="warning.main" mb={1}>
+            {t('dc_orphans_hint')}
+          </Typography>
+        )}
+        <Card
+          sx={{
+            py: 2,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center'
+          }}
+        >
+          <Box sx={{ width: '95%' }}>
+            {view === 'PHOTOS' && !filters.orphansOnly ? (
+              renderGallery()
+            ) : (
+              <CustomDatagrid2
+                columns={columns}
+                data={library.content}
+                loading={loadingLibrary}
+                pagination={pagination}
+                onPaginationChange={setPagination}
+                totalRows={library.totalElements}
+                pageSizeOptions={[10, 20, 50]}
+                sorting={sorting}
+                onSortingChange={setSorting}
+                columnOrder={columnOrder}
+                onColumnOrderChange={setColumnOrder}
+                columnSizing={columnSizing}
+                onColumnSizingChange={setColumnSizing}
+                columnVisibility={columnVisibility}
+                onColumnVisibilityChange={setColumnVisibility}
+                onRowClick={(row) => setDetailsId(row.id)}
+                noRowsMessage={
+                  activeChips.length || query
+                    ? t('dc_no_results')
+                    : t('noRows.file.message')
+                }
+                noRowsAction={
+                  activeChips.length || query
+                    ? t('dc_no_results_action')
+                    : t('noRows.file.action')
+                }
+                enableColumnReordering
+                enableColumnResizing
+                pinnedColumns={pinnedColumns}
+                onPinnedColumnsChange={setPinnedColumns}
+              />
+            )}
+          </Box>
+        </Card>
+      </Box>
+      <FileDetailsDrawer
+        file={details}
+        onClose={() => setDetailsId(null)}
+        onEdit={setEditing}
+        onDelete={setDeleting}
+        canEdit={
+          details ? hasEditPermission(PermissionEntity.FILES, details) : false
+        }
+        canDelete={
+          details ? hasDeletePermission(PermissionEntity.FILES, details) : false
+        }
+        onLinksChanged={refresh}
+      />
+      <UploadDocumentsDialog
+        open={openUpload}
+        onClose={() => setOpenUpload(false)}
+        initialLinks={initialLinks}
+        onUploaded={(count) => {
+          showSnackBar(t('dc_upload_success', { count }), 'success');
+          refresh();
+        }}
+      />
+      <EditDocumentDialog
+        file={editing}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          showSnackBar(t('dc_save_success'), 'success');
+          refresh();
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => onDelete(deleting)}
+        confirmText={t('to_delete')}
+        question={t('confirm_delete_file')}
+      />
+    </>
+  );
 }
 
 export default Files;

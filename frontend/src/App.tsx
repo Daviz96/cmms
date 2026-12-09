@@ -168,9 +168,13 @@ function App() {
       }
   }, [user, isInitialized, isAuthenticated, location]);
 
+  // The public request portal is reachable from the internet through a reverse proxy that only
+  // lets the portal API through: /license/state would be refused (403) and the portal does not
+  // need it (it only drives custom branding). Fetched as soon as the user leaves the portal.
+  const isPublicPortal = location.pathname.startsWith('/request-portal/');
   useEffect(() => {
-    dispatch(getLicenseValidity());
-  }, []);
+    if (!isPublicPortal) dispatch(getLicenseValidity());
+  }, [isPublicPortal]);
 
   useEffect(() => {
     if (customLogoPaths && hasBrandingEntitlement) {

@@ -3,6 +3,7 @@ package com.grash.service;
 import com.grash.exception.CustomException;
 import com.grash.model.File;
 import com.grash.model.enums.FileType;
+import com.grash.utils.ContentDispositionUtils;
 import com.grash.utils.Helper;
 import io.minio.*;
 import io.minio.errors.*;
@@ -176,6 +177,17 @@ public class MinioService implements StorageService {
         return generateSignedUrl(filePath, expirationMinutes, Collections.emptyMap());
     }
 
+    @Override
+    public String generateDownloadUrl(File file, long expirationMinutes) {
+        if (file == null || file.getType() != FileType.IMAGE) {
+            // Non-images are already served as attachment with their file name.
+            return generateSignedUrl(file, expirationMinutes);
+        }
+        return cacheService.getCachedOrGenerateSignedUrl(file, "download", expirationMinutes,
+                () -> generateSignedUrl(file.getPath(), expirationMinutes,
+                        Map.of("response-content-disposition", ContentDispositionUtils.attachment(file))));
+    }
+
     private String generateSignedUrl(String filePath, long expirationMinutes, Map<String, String> extraQueryParams) {
         try {
             GetPresignedObjectUrlArgs.Builder builder = GetPresignedObjectUrlArgs.builder()
@@ -205,7 +217,12 @@ public class MinioService implements StorageService {
     static Map<String, String> responseHeaderOverrides(File file) {
         Map<String, String> params = new HashMap<>();
         if (file != null && file.getType() != FileType.IMAGE) {
-            params.put("response-content-disposition", "attachment");
+            // Document center: keep "attachment" (MOD-004B) and add the file name, so the browser saves
+            // the original name instead of the storage key "<UUID>_<sanitized name>".
+            params.put("response-content-disposition", ContentDispositionUtils.attachment(file));
+        } else if (file != null) {
+            // Images stay inline (previews); the name is used by "Save as".
+            params.put("response-content-disposition", ContentDispositionUtils.inline(file));
         }
         return params;
     }

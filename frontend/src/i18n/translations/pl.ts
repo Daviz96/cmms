@@ -1047,7 +1047,8 @@ const plJSON = {
   personal_details_description:
     'Zarządzaj informacjami dotyczącymi twoich danych osobowych',
   change_password: 'Zmień hasło',
-  delete_account_email_confirmation: 'Sprawdź swoją pocztę e-mail, aby potwierdzić usunięcie konta',
+  delete_account_email_confirmation:
+    'Sprawdź swoją pocztę e-mail, aby potwierdzić usunięcie konta',
   notification_settings: 'Ustawienia powiadomień',
   notification_settings_description:
     'Zarządzaj szczegółami dotyczącymi powiadomień',
@@ -1383,12 +1384,10 @@ const plJSON = {
   switch_to_super_user: 'Przełącz na super administratora',
   switch_account_description: 'Wybierz konto, aby kontynuować',
   put_location_in_map: 'Umieść lokalizację na mapie',
-  confirm_disable_user:
-    'Czy na pewno chcesz wyłączyć {{user}}?',
+  confirm_disable_user: 'Czy na pewno chcesz wyłączyć {{user}}?',
   user_disabled_success: 'Użytkownik został pomyślnie wyłączony',
   disable: 'Wyłącz',
-  confirm_enable_user:
-    'Czy na pewno chcesz włączyć {{user}}?',
+  confirm_enable_user: 'Czy na pewno chcesz włączyć {{user}}?',
   enable: 'Włącz',
   manufacturer: 'Producent',
   power: 'Moc',
@@ -1903,7 +1902,8 @@ const plJSON = {
   meters_settings_description: 'Dostosuj formularz i preferencje liczników',
   vendors_contractors_settings_description:
     'Zarządzaj zewnętrznymi wykonawcami i dostawcami, z którymi współpracuje Twoja organizacja',
-  workflows_settings_description: 'Twórz i zarządzaj zautomatyzowanymi przepływami pracy',
+  workflows_settings_description:
+    'Twórz i zarządzaj zautomatyzowanymi przepływami pracy',
   request_portals_settings_description:
     'Twórz, zarządzaj i edytuj wszystkie portale zapytań w swojej organizacji.',
   set_preferences: 'Ustaw preferencje',
@@ -1918,7 +1918,8 @@ const plJSON = {
   edit_custom_field: 'Edytuj pole niestandardowe',
   confirm_delete_custom_field:
     'Czy na pewno chcesz usunąć to pole niestandardowe?',
-  copy_on_repeat_wo: 'Kopiuj wartości tego pola przy powtarzających się zleceniach pracy',
+  copy_on_repeat_wo:
+    'Kopiuj wartości tego pola przy powtarzających się zleceniach pracy',
   do_not_copy: 'Nie kopiuj',
   enter_options_comma_separated: 'Wprowadź opcje oddzielone przecinkami',
   field_type: 'Typ pola',
@@ -1936,7 +1937,8 @@ const plJSON = {
   vendors_settings_description: 'Dostosuj ustawienia związane z dostawcami',
   view: 'Widok',
   view_other: 'Zobacz inne',
-  view_other_hint: '"Zobacz inne" oznacza zobaczenie czegoś stworzonego przez kogoś innego',
+  view_other_hint:
+    '"Zobacz inne" oznacza zobaczenie czegoś stworzonego przez kogoś innego',
   go_to_billing: 'Przejdź do rozliczeń',
   import_from_spreadsheet: 'Importuj z arkusza kalkulacyjnego lub CSV',
   reset: 'Resetuj',
@@ -1945,7 +1947,8 @@ const plJSON = {
   customize_shift: 'Dostosuj zmianę',
   default_schedule: 'Domyślny harmonogram',
   custom_capacity_by_week: 'Niestandardowa wydajność tygodniowa',
-  total_weekly_capacity: 'Całkowita wydajność tygodniowa {{hours}}h {{minutes}}m',
+  total_weekly_capacity:
+    'Całkowita wydajność tygodniowa {{hours}}h {{minutes}}m',
   hours_abbrev: 'h',
   minutes_abbrev: 'm',
   monday: 'Poniedziałek',
@@ -1969,28 +1972,25 @@ const plJSON = {
   no_data: 'Brak danych',
   hours_left: 'pozostało',
   export_cost_and_time: 'Eksportuj koszt i czas',
-   export_work_orders: 'Eksportuj zlecenia',
-   copy_wo: 'Kopiuj zlecenie',
-   copy_pm: 'Kopiuj konserwację zapobiegawczą',
-   copy_pm_description:
-     'Wypełnij pola poniżej, aby skopiować konserwację zapobiegawczą',
-   copy_asset: 'Kopiuj zasób',
-   copy_asset_description:
-     'Wypełnij pola poniżej, aby skopiować ten zasób',
-   copy_location: 'Kopiuj lokalizację',
-   copy_location_description:
-     'Wypełnij pola poniżej, aby skopiować tę lokalizację',
-   copy_meter: 'Kopiuj licznik',
-   copy_meter_description:
-     'Wypełnij pola poniżej, aby skopiować ten licznik',
-   copy_part: 'Kopiuj część',
-    copy_part_description:
-      'Wypełnij pola poniżej, aby skopiować tę część',
+  export_work_orders: 'Eksportuj zlecenia',
+  copy_wo: 'Kopiuj zlecenie',
+  copy_pm: 'Kopiuj konserwację zapobiegawczą',
+  copy_pm_description:
+    'Wypełnij pola poniżej, aby skopiować konserwację zapobiegawczą',
+  copy_asset: 'Kopiuj zasób',
+  copy_asset_description: 'Wypełnij pola poniżej, aby skopiować ten zasób',
+  copy_location: 'Kopiuj lokalizację',
+  copy_location_description:
+    'Wypełnij pola poniżej, aby skopiować tę lokalizację',
+  copy_meter: 'Kopiuj licznik',
+  copy_meter_description: 'Wypełnij pola poniżej, aby skopiować ten licznik',
+  copy_part: 'Kopiuj część',
+  copy_part_description: 'Wypełnij pola poniżej, aby skopiować tę część',
   customize_report_description: 'Co powinno znaleźć się w tym pliku PDF?',
   work_order_information: 'Informacje o zleceniu',
   brand_color: 'Kolor marki',
   restock_part: 'Uzupełnij część',
-   restock: 'Uzupełnij',
+  restock: 'Uzupełnij',
   export_part_transactions: 'Eksportuj transakcje części',
   export_parts: 'Eksportuj części',
   edit_time: 'Edytuj czas',
@@ -1999,16 +1999,110 @@ const plJSON = {
   confirm_delete_additional_cost: 'Czy na pewno chcesz usunąć ten koszt?',
   discard_changes: 'Odrzuć zmiany',
   discard_changes_question:
-    "Odrzucić niezapisane zmiany?\n Jeśli opuścisz teraz, stracisz niezapisane zmiany",
+    'Odrzucić niezapisane zmiany?\n Jeśli opuścisz teraz, stracisz niezapisane zmiany',
   email_contractors: 'Wyślij e-mail do wykonawców',
-  email_contractors_description: 'Skonfiguruj raport i dodaj opcjonalną wiadomość do wysłania do wykonawców.',
+  email_contractors_description:
+    'Skonfiguruj raport i dodaj opcjonalną wiadomość do wysłania do wykonawców.',
   custom_message_optional: 'Wiadomość niestandardowa (opcjonalnie)',
   send_work_order_as_pdf: 'Wyślij zlecenie jako PDF',
   report_sent_success: 'Raport wysłany pomyślnie',
   trigger_work_order: 'Uruchom zlecenie',
   edit_reading: 'Edytuj odczyt',
   are_you_sure_delete_reading: 'Czy na pewno chcesz usunąć ten odczyt?',
-  no_custom_fields_found: 'Nie znaleziono pól niestandardowych'
+  no_custom_fields_found: 'Nie znaleziono pól niestandardowych',
+  // Document center (Pliki)
+  dc_no_results: 'Brak wyników',
+  dc_type_to_search: 'Wpisz, aby wyszukać…',
+  dc_loading: 'Ładowanie…',
+  dc_restricted_entity: 'Nie masz uprawnień do wyświetlenia tego elementu',
+  dc_restricted: 'ograniczony dostęp',
+  'dc_relation.FILE': 'załącznik',
+  'dc_relation.IMAGE': 'zdjęcie główne',
+  'dc_relation.SIGNATURE': 'podpis',
+  'dc_relation.TASK': 'zadanie',
+  'dc_relation.COMMENT': 'komentarz',
+  'dc_relation.AUDIO': 'nagranie',
+  dc_where: 'Gdzie',
+  dc_asset_category: 'Kategoria zasobu',
+  dc_linked_to: 'Powiązane z',
+  dc_any: 'Dowolny',
+  dc_linked_to_hint:
+    'Wybierz typ, aby wskazać konkretny element (np. zasób lub zlecenie pracy)',
+  dc_include_derived:
+    'Uwzględnij dokumenty ze zleceń pracy, zgłoszeń i konserwacji zapobiegawczych',
+  dc_include_children:
+    'Uwzględnij elementy podrzędne (podzasoby, podlokalizacje)',
+  dc_document: 'Dokument',
+  dc_format: 'Format',
+  dc_uploaded_from: 'Przesłane od',
+  dc_uploaded_to: 'Przesłane do',
+  dc_unlinked_only: 'Tylko bez powiązań',
+  dc_orphans_only: 'Osierocone pliki (tylko administrator)',
+  dc_same_for_all: 'Jak dla wszystkich',
+  dc_none: 'Brak',
+  dc_upload_failure: 'Nie udało się przesłać pliku',
+  dc_upload_subtitle:
+    'Plik zachowuje swoją oryginalną nazwę (można ją później zmienić). Tytuł, kategoria, opis i powiązania są opcjonalne i ułatwiają wyszukiwanie dokumentu.',
+  dc_drop_files: 'Przeciągnij pliki tutaj lub kliknij, aby wybrać',
+  dc_document_details: 'Szczegóły dokumentu',
+  dc_title: 'Tytuł / identyfikator',
+  dc_title_helper: 'Np. „DTR Pressa 01” – nie zmienia nazwy pliku',
+  dc_apply_to_all: 'Zastosuj do wszystkich plików',
+  dc_all_files: 'wszystkie pliki',
+  dc_description_placeholder: 'Krótko opisz, czego dotyczy dokument',
+  dc_links: 'Powiązania',
+  dc_no_links_yet: 'Brak powiązań – dokument będzie widoczny tylko w Plikach',
+  dc_entity_type: 'Typ',
+  dc_link: 'Powiąż',
+  dc_link_failure: 'Nie udało się zmienić powiązania',
+  dc_open: 'Otwórz',
+  dc_no_preview: 'Podgląd niedostępny – pobierz plik',
+  dc_unlink_success: 'Powiązanie usunięte',
+  dc_no_links: 'Brak powiązań',
+  dc_link_success: 'Dokument powiązany',
+  dc_file_name: 'Nazwa pliku',
+  dc_file_name_helper:
+    'Nazwa wyświetlana i używana przy pobieraniu; plik na serwerze nie jest zmieniany',
+  dc_save_failure: 'Nie udało się zapisać zmian',
+  dc_file_name_required: 'Nazwa pliku jest wymagana',
+  dc_file_name_extension_added:
+    'Przy pobieraniu zostanie dodane rozszerzenie .{{extension}}',
+  dc_file_name_extension_changed:
+    'Plik pozostaje w formacie .{{extension}} – przy pobieraniu zostanie dodane .{{extension}}',
+  dc_uncategorized: 'Bez kategorii',
+  dc_manage_categories: 'Zarządzaj kategoriami',
+  dc_documents_tab: 'Dokumenty',
+  dc_category_usage: 'Dokumenty: {{count}}',
+  dc_category_unused: 'Brak dokumentów – kategorię można usunąć',
+  dc_category_in_use:
+    'Nie można usunąć: kategoria jest przypisana do dokumentów ({{count}}). Najpierw zmień kategorię tych dokumentów.',
+  dc_category_delete_in_use:
+    'Nie można usunąć kategorii przypisanej do dokumentów',
+  dc_category_duplicate: 'Kategoria o tej nazwie już istnieje',
+  upload_too_many_files: 'Za dużo plików (maksymalnie {{max}})',
+  upload_too_large: 'Plik jest za duży',
+  dc_confirm_delete_category: 'Czy na pewno usunąć tę kategorię dokumentów?',
+  dc_search_failure: 'Nie udało się wczytać dokumentów',
+  dc_results: 'Wyniki: {{count}}',
+  dc_no_photos: 'Brak zdjęć',
+  dc_tab_documents: 'Dokumenty',
+  dc_tab_photos: 'Zdjęcia',
+  dc_tab_all: 'Wszystkie',
+  dc_orphans_hint:
+    'Ukryte pliki bez żadnego powiązania, starsze niż 24 godziny (np. załączniki usuniętych zgłoszeń). Można je bezpiecznie usunąć.',
+  dc_no_results_action: 'Zmień lub wyczyść filtry',
+  dc_upload_success: 'Przesłane pliki: {{count}}',
+  dc_save_success: 'Zmiany zapisane',
+  dc_all_documents: 'Wszystkie dokumenty',
+  'file_format.PDF': 'PDF',
+  'file_format.WORD': 'Word / dokument tekstowy',
+  'file_format.EXCEL': 'Excel / CSV',
+  'file_format.IMAGE': 'Zdjęcie',
+  'file_format.CAD': 'Rysunek CAD',
+  'file_format.CNC': 'Program CNC',
+  'file_format.ARCHIVE': 'Archiwum (ZIP)',
+  'file_format.TEXT': 'Tekst / konfiguracja',
+  'file_format.OTHER': 'Inne'
 };
 
 export default plJSON;

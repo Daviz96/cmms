@@ -54,6 +54,9 @@ import { useBrand } from '../../../../../../hooks/useBrand';
 import { recaptchaSiteKey } from '../../../../../../config';
 import { Helmet } from 'react-helmet-async';
 
+/** Raised when no reCAPTCHA token can be obtained: shown as "recaptcha_failed". */
+class RecaptchaError extends Error {}
+
 interface FormValues {
   title: string;
   description?: string;
@@ -203,25 +206,32 @@ export default function RequestPortalPublicPage() {
     return Object.keys(errors).length === 0;
   }, [fieldConfigs, formValues, t]);
 
+  /**
+   * A reCAPTCHA token is single use and the backend checks it on every public call: each
+   * upload and then the request itself (v1.6.1). The widget is invisible, so asking for a
+   * new token normally needs no action from the user.
+   */
+  const newCaptchaToken = useCallback(async (): Promise<string> => {
+    if (!recaptchaSiteKey?.trim() || !recaptchaRef.current) {
+      return '';
+    }
+    let token: string | null = null;
+    try {
+      recaptchaRef.current.reset();
+      token = await recaptchaRef.current.executeAsync();
+    } catch (error) {
+      token = null;
+    }
+    if (!token) {
+      throw new RecaptchaError();
+    }
+    setRecaptchaToken(token);
+    return token;
+  }, []);
+
   const handleSubmit = useCallback(async () => {
     if (!validateForm()) {
       return;
-    }
-
-    let captchaToken = '';
-    if (recaptchaSiteKey?.trim() && recaptchaRef.current) {
-      try {
-        const token = await recaptchaRef.current.executeAsync();
-        if (!token) {
-          enqueueSnackbar(t('recaptcha_failed'), { variant: 'error' });
-          return;
-        }
-        captchaToken = token;
-        setRecaptchaToken(token);
-      } catch (error) {
-        enqueueSnackbar(t('recaptcha_failed'), { variant: 'error' });
-        return;
-      }
     }
 
     setSubmitting(true);
@@ -231,13 +241,23 @@ export default function RequestPortalPublicPage() {
 
       if (formValues.images && formValues.images.length > 0) {
         imageIds = (await dispatch(
-          uploadToRequestPortal(uuid, formValues.images, 'IMAGE')
+          uploadToRequestPortal(
+            uuid,
+            formValues.images,
+            'IMAGE',
+            await newCaptchaToken()
+          )
         )) as number[];
       }
 
       if (formValues.files && formValues.files.length > 0) {
         fileIds = (await dispatch(
-          uploadToRequestPortal(uuid, formValues.files, 'OTHER')
+          uploadToRequestPortal(
+            uuid,
+            formValues.files,
+            'OTHER',
+            await newCaptchaToken()
+          )
         )) as number[];
       }
 
@@ -245,7 +265,9 @@ export default function RequestPortalPublicPage() {
       // description instead of travelling as its own field.
       const place = formValues.place?.trim();
       const composedDescription = place
-        ? `${t('portal_place')}: ${place}\n\n${formValues.description ?? ''}`.trim()
+        ? `${t('portal_place')}: ${place}\n\n${
+            formValues.description ?? ''
+          }`.trim()
         : formValues.description;
 
       await dispatch(
@@ -257,25 +279,41 @@ export default function RequestPortalPublicPage() {
             contact: formValues.contact,
             location: formValues.location || null,
             asset: formValues.asset || null,
+            // A request has one image: the first photo; the others join the files.
             image: imageIds.length ? { id: imageIds[0] } : null,
-            files: fileIds.map((fileId) => ({ id: fileId }))
+            files: [...imageIds.slice(1), ...fileIds].map((fileId) => ({
+              id: fileId
+            }))
           },
-          captchaToken
+          await newCaptchaToken()
         )
       );
 
       setSubmitted(true);
     } catch (error: any) {
-      enqueueSnackbar(error.message || t('request_submit_failure'), {
-        variant: 'error'
-      });
+      enqueueSnackbar(
+        error instanceof RecaptchaError
+          ? t('recaptcha_failed')
+          : error.message || t('request_submit_failure'),
+        {
+          variant: 'error'
+        }
+      );
     } finally {
       setSubmitting(false);
       if (recaptchaRef.current) {
         recaptchaRef.current.reset();
       }
     }
-  }, [validateForm, formValues, uuid, dispatch, t, enqueueSnackbar]);
+  }, [
+    validateForm,
+    formValues,
+    uuid,
+    dispatch,
+    t,
+    enqueueSnackbar,
+    newCaptchaToken
+  ]);
 
   if (loadingGet) {
     return (

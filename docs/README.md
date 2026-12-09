@@ -84,10 +84,10 @@ sudo ./scripts/backup/atlas-backup.sh backup
 #    le due righe sono INDIPENDENTI: se la release tocca solo il backend, lascia fermo il frontend
 sudo grep -n 'image: dablio96' docker-compose.yml
 
-# 3. swap — pullare SOLO api e frontend (vedi §7)
-docker compose pull api frontend
-docker compose up -d
-docker compose restart nginx
+# 3. swap — pullare SOLO api e frontend (vedi §7); docker richiede sudo dal 2026-12-04
+sudo docker compose pull api frontend
+sudo docker compose up -d
+sudo docker compose restart nginx
 
 # rollback: rimetti i tag precedenti nelle righe image: e ripeti il passo 3
 ```
@@ -106,19 +106,25 @@ la CSP del server era indietro di mesi e bloccava prima lo script (`script-src` 
 `*.gstatic.com`), poi l'iframe della sfida (`frame-src` con `maps.google.com` invece di
 `*.google.com`). Due errori trovati uno alla volta, entrambi gia' risolti nel repo.
 
-**Da fare a ogni release**, insieme allo swap delle immagini:
+**Da fare a ogni release**, insieme allo swap delle immagini. Il file si copia dal clone del repo,
+come `docker-compose.prod.yml` (il repo non va scaricato da GitHub sul server):
 
 ```bash
+# dal PC, nella cartella del clone, sul branch del rilascio
+scp nginx.conf <utente>@<server>:/tmp/nginx.conf.repo
+
+# sul server
 cd /srv/docker/atlas
-curl -fsSL https://raw.githubusercontent.com/Daviz96/cmms/self-hosted/nginx.conf -o nginx.conf.repo
+sudo mv /tmp/nginx.conf.repo nginx.conf.repo
 diff nginx.conf nginx.conf.repo          # se e' vuoto, non c'e' niente da fare
 ```
 
 Se ci sono differenze:
 
 ```bash
-sudo cp nginx.conf nginx.conf.backup-$(date +%F)
-sudo cp nginx.conf.repo nginx.conf
+sudo cp -p nginx.conf nginx.conf.backup-$(date +%F)
+sudo sh -c 'cat nginx.conf.repo > nginx.conf'     # IN PLACE: vedi la trappola 7 qui sotto
+sudo docker compose exec nginx sha256sum /etc/nginx/conf.d/default.conf   # = sha256 del file nuovo
 sudo docker compose exec nginx nginx -t  # validare PRIMA di riavviare
 sudo docker compose restart nginx
 ```
@@ -131,11 +137,14 @@ allegato e' la verifica che conta.
 
 1. **Mai `docker compose down -v`.** I dati (Postgres e MinIO) sono in bind-mount su
    `/srv/data/databases/atlas/`. Il flag `-v` li distrugge.
-2. **Mai `docker compose pull` senza argomenti.** Il repo Docker Hub `minio/minio` **non esiste
-   più** (404, upstream è passato a `alpine/minio`). La nostra immagine vive solo nella cache
-   locale del server e su `quay.io/minio/minio`. Un pull globale fallisce. Pullare `api frontend`.
-3. **Non aggiornare MinIO** senza un'operazione dedicata con backup del bucket: il downgrade del
-   formato dati non è garantito e romperebbe il rollback.
+2. **Pullare solo `api frontend`.** Dal 2026-12-08 MinIO è `pgsty/minio` pinnato per digest e un
+   pull globale non fallisce più, ma aggiornerebbe anche `postgres:16-alpine` e `nginx:1.27-alpine`
+   (tag mobili) fuori da un rilascio pianificato.
+3. **Non aggiornare MinIO** dentro un rilascio di Atlas, solo con un'operazione dedicata e la copia
+   dei dati fatta prima: il formato non è garantito all'indietro, quindi il rollback è il ripristino
+   della copia, non il tag vecchio. Ultimo aggiornamento: 2026-12-08, da
+   `minio/minio:RELEASE.2025-04-22` (repo rimosso da Docker Hub, CVE-2025-62506) a
+   `pgsty/minio:RELEASE.2026-08-04`.
 4. **Dopo lo swap delle immagini: `restart nginx`.** Altrimenti nginx resta agganciato ai vecchi
    IP dei container e risponde 502.
 5. **Se un container frontend non parte** e il log dice `Error getting 'X' from process.env`:
@@ -143,6 +152,14 @@ allegato e' la verifica che conta.
    **tutte** le chiavi di `frontend/.env.example` siano presenti nell'ambiente, anche vuote.
 6. **Caddy** è sulla rete `atlas-cmms_default` (collegamento permanente) e raggiunge `atlas_nginx:80`.
    La porta host `3000` è chiusa dal 2026-09-02.
+7. **`nginx.conf` si sostituisce IN PLACE, mai con `mv` o `sed -i`.** È montato come file singolo
+   (`./nginx.conf:/etc/nginx/conf.d/default.conf:ro`): il bind mount segue l'inode. `mv` e `sed -i`
+   creano un file nuovo, e il container continua a vedere quello vecchio anche dopo `restart`.
+   Usare `sudo sh -c 'cat nuovo > nginx.conf'` (oppure `cp`, che sovrascrive lo stesso inode) e
+   controllare lo sha256 **dentro** il container prima del restart. In alternativa, dopo un `mv`
+   serve `docker compose up -d --force-recreate nginx`. Rilevato al deploy della v1.6.2 (2026-12-09).
+   La produzione non è mai stata disallineata: anche il deploy della v1.6.0 (27/11) aveva scritto il file
+   in place; era sbagliato solo il prompt di deploy nel repo, ora corretto.
 
 ## 8. Variabili d'ambiente specifiche nostre
 

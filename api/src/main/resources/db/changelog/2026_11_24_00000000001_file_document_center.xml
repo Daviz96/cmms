@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Document center (Pliki):
+  - document_category: categories of documents managed by the company (Kategorie > Dokumenty), seeded
+    with a Polish starter set that the company can rename or delete;
+  - optional document metadata on `file` (title, description, category);
+  - indexes used by the file library search (direct and derived associations).
+  All changes are additive and reversible.
+-->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <changeSet id="2026_11_24_00000000001_document_category" author="self-hosted">
+        <createTable tableName="document_category">
+            <column name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="document_category_pkey"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="BIGINT"/>
+            <column name="updated_by" type="BIGINT"/>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="TEXT"/>
+            <column name="is_demo" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="company_settings_id" type="BIGINT">
+                <constraints nullable="false" references="company_settings(id)"
+                             foreignKeyName="fk_document_category_company_settings" deleteCascade="true"/>
+            </column>
+        </createTable>
+        <createIndex tableName="document_category" indexName="idx_document_category_company_settings_id">
+            <column name="company_settings_id"/>
+        </createIndex>
+        <createSequence sequenceName="document_category_seq" startValue="1" incrementBy="50"/>
+        <rollback>
+            <dropSequence sequenceName="document_category_seq"/>
+            <dropTable tableName="document_category"/>
+        </rollback>
+    </changeSet>
+
+    <!--
+      Starter categories for every existing company, in Polish (the plant works in Poland). Ids come from
+      the sequence, so the Hibernate pooled optimizer never hands out a seeded id again. The company can
+      delete the ones it does not use (no document is categorized yet).
+    -->
+    <changeSet id="2026_11_24_00000000002_document_category_seed" author="self-hosted">
+        <sql>
+            INSERT INTO document_category (id, created_at, updated_at, name, is_demo, company_settings_id)
+            SELECT nextval('document_category_seq'), now(), now(), v.name, false, cs.id
+            FROM company_settings cs
+            CROSS JOIN (VALUES
+                (1, 'DTR / instrukcja obsługi'),
+                (2, 'Dokumentacja techniczna / schematy'),
+                (3, 'Deklaracja zgodności CE / certyfikat'),
+                (4, 'Dozór techniczny (UDT)'),
+                (5, 'Protokół przeglądu / pomiarów'),
+                (6, 'Raport serwisowy'),
+                (7, 'Gwarancja / umowa serwisowa'),
+                (8, 'Faktura / oferta / zamówienie'),
+                (9, 'Program CNC / kopia zapasowa'),
+                (10, 'Konfiguracja IT / licencja'),
+                (11, 'BHP / instrukcja stanowiskowa'),
+                (12, 'Karta charakterystyki'),
+                (13, 'Inne')
+            ) AS v(position, name)
+            ORDER BY cs.id, v.position;
+        </sql>
+        <rollback>
+            <sql>DELETE FROM document_category;</sql>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="2026_11_24_00000000003_file_document_metadata" author="self-hosted">
+        <addColumn tableName="file">
+            <column name="title" type="varchar(255)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="description" type="text">
+                <constraints nullable="true"/>
+            </column>
+            <!-- NO ACTION (not cascade, not restrict): a category in use cannot be deleted, while a company
+                 deletion still removes files and categories in the same statement. -->
+            <column name="document_category_id" type="BIGINT">
+                <constraints nullable="true" references="document_category(id)"
+                             foreignKeyName="fk_file_document_category"/>
+            </column>
+        </addColumn>
+        <createIndex tableName="file" indexName="idx_file_document_category_id">
+            <column name="document_category_id"/>
+        </createIndex>
+        <rollback>
+            <dropIndex tableName="file" indexName="idx_file_document_category_id"/>
+            <dropForeignKeyConstraint baseTableName="file" constraintName="fk_file_document_category"/>
+            <dropColumn tableName="file" columnName="document_category_id"/>
+            <dropColumn tableName="file" columnName="description"/>
+            <dropColumn tableName="file" columnName="title"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="2026_11_24_00000000004_file_library_indexes" author="self-hosted">
+        <createIndex tableName="file" indexName="idx_file_company_created_at">
+            <column name="company_id"/>
+            <column name="created_at"/>
+        </createIndex>
+        <createIndex tableName="work_order_files" indexName="idx_work_order_files_files_id">
+            <column name="files_id"/>
+        </createIndex>
+        <createIndex tableName="work_order_files" indexName="idx_work_order_files_work_order_id">
+            <column name="work_order_id"/>
+        </createIndex>
+        <createIndex tableName="request_files" indexName="idx_request_files_files_id">
+            <column name="files_id"/>
+        </createIndex>
+        <createIndex tableName="request_files" indexName="idx_request_files_request_id">
+            <column name="request_id"/>
+        </createIndex>
+        <createIndex tableName="preventive_maintenance_files" indexName="idx_pm_files_files_id">
+            <column name="files_id"/>
+        </createIndex>
+        <createIndex tableName="work_order" indexName="idx_work_order_asset_id">
+            <column name="asset_id"/>
+        </createIndex>
+        <createIndex tableName="work_order" indexName="idx_work_order_location_id">
+            <column name="location_id"/>
+        </createIndex>
+        <createIndex tableName="request" indexName="idx_request_asset_id">
+            <column name="asset_id"/>
+        </createIndex>
+        <createIndex tableName="request" indexName="idx_request_location_id">
+            <column name="location_id"/>
+        </createIndex>
+        <rollback>
+            <dropIndex tableName="request" indexName="idx_request_location_id"/>
+            <dropIndex tableName="request" indexName="idx_request_asset_id"/>
+            <dropIndex tableName="work_order" indexName="idx_work_order_location_id"/>
+            <dropIndex tableName="work_order" indexName="idx_work_order_asset_id"/>
+            <dropIndex tableName="preventive_maintenance_files" indexName="idx_pm_files_files_id"/>
+            <dropIndex tableName="request_files" indexName="idx_request_files_request_id"/>
+            <dropIndex tableName="request_files" indexName="idx_request_files_files_id"/>
+            <dropIndex tableName="work_order_files" indexName="idx_work_order_files_work_order_id"/>
+            <dropIndex tableName="work_order_files" indexName="idx_work_order_files_files_id"/>
+            <dropIndex tableName="file" indexName="idx_file_company_created_at"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

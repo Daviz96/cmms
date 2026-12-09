@@ -25,6 +25,7 @@ import EditTwoToneIcon from '@mui/icons-material/EditTwoTone';
 import DeleteTwoToneIcon from '@mui/icons-material/DeleteTwoTone';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import AddTwoToneIcon from '@mui/icons-material/AddTwoTone';
+import FolderOpenTwoToneIcon from '@mui/icons-material/FolderOpenTwoTone';
 import Form from '../components/form';
 import * as Yup from 'yup';
 import { IField } from '../type';
@@ -38,7 +39,7 @@ import {
   getFloorPlans
 } from '../../../slices/floorPlan';
 import { CompanySettingsContext } from '../../../contexts/CompanySettingsContext';
-import { getAssetUrl } from '../../../utils/urlPaths';
+import { getAssetUrl, getFileLibraryUrl } from '../../../utils/urlPaths';
 import useAuth from '../../../hooks/useAuth';
 import { PermissionEntity } from '../../../models/owns/role';
 import { PlanFeature } from '../../../models/owns/subscriptionPlan';
@@ -64,6 +65,7 @@ export default function LocationDetails(props: LocationDetailsProps) {
     hasDeletePermission,
     getFilteredFields,
     hasCreatePermission,
+    hasViewPermission,
     hasFeature
   } = useAuth();
   const locationAssets = assetsByLocation[location.id] ?? [];
@@ -316,17 +318,34 @@ export default function LocationDetails(props: LocationDetailsProps) {
         )}
         {currentTab === 'files' && (
           <Box>
-            {hasCreatePermission(PermissionEntity.FILES) &&
-              hasFeature(PlanFeature.FILE) && (
-                <Box display="flex" justifyContent="right">
+            <Box display="flex" justifyContent="right" gap={1}>
+              {hasViewPermission(PermissionEntity.FILES) &&
+                hasFeature(PlanFeature.FILE) && (
+                  <Button
+                    startIcon={<FolderOpenTwoToneIcon fontSize="small" />}
+                    onClick={() =>
+                      navigate(
+                        getFileLibraryUrl(
+                          'LOCATION',
+                          location.id,
+                          location.name
+                        )
+                      )
+                    }
+                  >
+                    {t('dc_all_documents')}
+                  </Button>
+                )}
+              {hasCreatePermission(PermissionEntity.FILES) &&
+                hasFeature(PlanFeature.FILE) && (
                   <Button
                     startIcon={<AddTwoToneIcon fontSize="small" />}
                     onClick={handleOpenUpdate}
                   >
                     {t('file')}
                   </Button>
-                </Box>
-              )}
+                )}
+            </Box>
             {location.files.length ? (
               <List sx={{ width: '100%' }}>
                 {location.files.map((file) => (

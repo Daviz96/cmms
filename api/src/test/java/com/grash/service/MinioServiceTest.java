@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -36,6 +37,8 @@ class MinioServiceTest {
         CacheService cacheService = mock(CacheService.class);
         when(cacheService.getCachedOrGenerateSignedUrl(any(), anyLong(), any()))
                 .thenAnswer(invocation -> ((Supplier<String>) invocation.getArgument(2)).get());
+        when(cacheService.getCachedOrGenerateSignedUrl(any(), anyString(), anyLong(), any()))
+                .thenAnswer(invocation -> ((Supplier<String>) invocation.getArgument(3)).get());
         MinioService service = new MinioService(cacheService);
         ReflectionTestUtils.setField(service, "minioClient", client);
         ReflectionTestUtils.setField(service, "minioBucket", "bucket");
@@ -46,9 +49,30 @@ class MinioServiceTest {
 
     @Test
     void responseHeaderOverrides_forcesAttachmentForNonImageOnly() {
-        assertTrue(MinioService.responseHeaderOverrides(file(FileType.IMAGE)).isEmpty());
-        assertEquals("attachment",
-                MinioService.responseHeaderOverrides(file(FileType.OTHER)).get("response-content-disposition"));
+        // MOD-004B: non-images are always downloaded; images stay inline. Document center: both carry
+        // the file name instead of the storage key.
+        String image = MinioService.responseHeaderOverrides(file(FileType.IMAGE)).get("response-content-disposition");
+        String other = MinioService.responseHeaderOverrides(file(FileType.OTHER)).get("response-content-disposition");
+        assertTrue(image.startsWith("inline;"), image);
+        assertTrue(other.startsWith("attachment;"), other);
+        assertTrue(other.contains("filename*=UTF-8''f"), other);
+    }
+
+    @Test
+    void generateDownloadUrl_image_forcesAttachmentWithName() throws Exception {
+        MinioClient client = mock(MinioClient.class);
+        when(client.getPresignedObjectUrl(any())).thenReturn("http://minio:9000/bucket/key");
+        MinioService service = configuredService(client);
+        File image = new File("Zdjęcie łożyska.jpg", "company_1/123e4567-e89b-12d3-a456-426614174000_Zdj_cie___o_yska.jpg",
+                FileType.IMAGE, null, false);
+
+        service.generateDownloadUrl(image, 10);
+
+        ArgumentCaptor<GetPresignedObjectUrlArgs> captor = ArgumentCaptor.forClass(GetPresignedObjectUrlArgs.class);
+        verify(client).getPresignedObjectUrl(captor.capture());
+        String disposition = captor.getValue().extraQueryParams().get("response-content-disposition").iterator().next();
+        assertTrue(disposition.startsWith("attachment;"), disposition);
+        assertTrue(disposition.contains("filename*=UTF-8''Zdj%C4%99cie%20%C5%82o%C5%BCyska.jpg"), disposition);
     }
 
     @Test
@@ -61,7 +85,8 @@ class MinioServiceTest {
 
         ArgumentCaptor<GetPresignedObjectUrlArgs> captor = ArgumentCaptor.forClass(GetPresignedObjectUrlArgs.class);
         verify(client).getPresignedObjectUrl(captor.capture());
-        assertTrue(captor.getValue().extraQueryParams().containsEntry("response-content-disposition", "attachment"));
+        String disposition = captor.getValue().extraQueryParams().get("response-content-disposition").iterator().next();
+        assertTrue(disposition.startsWith("attachment;"), disposition);
     }
 
     @Test
@@ -74,6 +99,8 @@ class MinioServiceTest {
 
         ArgumentCaptor<GetPresignedObjectUrlArgs> captor = ArgumentCaptor.forClass(GetPresignedObjectUrlArgs.class);
         verify(client).getPresignedObjectUrl(captor.capture());
-        assertFalse(captor.getValue().extraQueryParams().containsKey("response-content-disposition"));
+        String disposition = captor.getValue().extraQueryParams().get("response-content-disposition").iterator().next();
+        assertTrue(disposition.startsWith("inline;"), disposition);
+        assertFalse(disposition.contains("attachment"), disposition);
     }
 }

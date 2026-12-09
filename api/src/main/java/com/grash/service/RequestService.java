@@ -19,10 +19,8 @@ import com.grash.model.enums.workflow.WFMainCondition;
 import com.grash.repository.RequestRepository;
 import com.grash.utils.Helper;
 import com.grash.utils.Sanitizer;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.*;
-import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,10 +31,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -63,32 +59,11 @@ public class RequestService {
     @Value("${frontend.url}")
     private String frontendUrl;
 
-    @Value("${security.recaptcha-secret-key:}")
-    private String recaptchaSecretKey;
-
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RecaptchaService recaptchaService;
 
     @Autowired
     public void setWorkflowService(@Lazy WorkflowService workflowService) {
         this.workflowService = workflowService;
-    }
-
-    @Data
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private static class RecaptchaResponse {
-        private boolean success;
-    }
-
-    private void verifyRecaptcha(String token) {
-        String verifyUrl = "https://www.google.com/recaptcha/api/siteverify?secret=" +
-                recaptchaSecretKey + "&response=" + token;
-
-        ResponseEntity<RecaptchaResponse> response = restTemplate.postForEntity(verifyUrl, null,
-                RecaptchaResponse.class);
-
-        if (response.getBody() == null || !response.getBody().isSuccess()) {
-            throw new CustomException("reCAPTCHA verification failed", HttpStatus.BAD_REQUEST);
-        }
     }
 
 
@@ -322,11 +297,7 @@ public class RequestService {
 
     @Transactional
     public Request createFromPortal(Request requestReq, String requestPortalUuid, String recaptchaToken) {
-        if (recaptchaSecretKey != null && !recaptchaSecretKey.isBlank()) {
-            if (recaptchaToken == null || recaptchaToken.isBlank())
-                throw new CustomException("Recaptcha token missing", HttpStatus.NOT_ACCEPTABLE);
-            verifyRecaptcha(recaptchaToken);
-        }
+        recaptchaService.verify(recaptchaToken);
         Optional<RequestPortal> optionalRequestPortal = requestPortalService.findByUuidByUser(requestPortalUuid);
         if (optionalRequestPortal.isEmpty()) {
             throw new CustomException("Request portal not found", HttpStatus.NOT_FOUND);

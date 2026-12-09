@@ -33,6 +33,15 @@ public interface StorageService {
 
     String generateSignedUrl(String filePath, long expirationMinutes);
 
+    /**
+     * Signed URL that downloads the file (Content-Disposition: attachment) under its file name instead
+     * of the storage key ({@code <UUID>_<sanitized name>}). Storage backends that cannot override the
+     * response headers fall back to the regular signed URL.
+     */
+    default String generateDownloadUrl(File file, long expirationMinutes) {
+        return generateSignedUrl(file, expirationMinutes);
+    }
+
     default String uploadAndSign(MultipartFile file, String folder) {
         return generateSignedUrl(upload(file, folder), 10);
     }

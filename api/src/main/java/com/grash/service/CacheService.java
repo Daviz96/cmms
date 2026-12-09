@@ -59,7 +59,16 @@ public class CacheService {
     }
 
     public String getCachedOrGenerateSignedUrl(File file, long expirationMinutes, Supplier<String> urlSupplier) {
-        String key = file.getPath() + ":" + expirationMinutes;
+        return getCachedOrGenerateSignedUrl(file, "view", expirationMinutes, urlSupplier);
+    }
+
+    /**
+     * The key contains the file name because the signed URL embeds it (Content-Disposition filename):
+     * a rename (PATCH /files/{id}, e.g. from the mobile app) must not keep serving the previous name.
+     */
+    public String getCachedOrGenerateSignedUrl(File file, String variant, long expirationMinutes,
+                                               Supplier<String> urlSupplier) {
+        String key = file.getPath() + ":" + variant + ":" + expirationMinutes + ":" + file.getName();
         Cache cache = cacheManager.getCache("signedUrls");
 
         if (cache != null) {

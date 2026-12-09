@@ -40,6 +40,23 @@ export const getVendorUrl = (id) => {
 export const getPurchaseOrderUrl = (id) => {
   return `/app/purchase-orders/${id}`;
 };
+/** Document center (Pliki) filtered on an entity, including documents of its WOs/requests. */
+export const getFileLibraryUrl = (
+  entityType:
+    | 'ASSET'
+    | 'LOCATION'
+    | 'WORK_ORDER'
+    | 'REQUEST'
+    | 'PART'
+    | 'PREVENTIVE_MAINTENANCE',
+  id: number,
+  label?: string
+) => {
+  const params = new URLSearchParams({ entityType, entityId: String(id) });
+  if (label) params.set('entityLabel', label);
+  return `/app/files?${params.toString()}`;
+};
+
 export const getPreventiveMaintenanceUrl = (id) => {
   return `/app/preventive-maintenances/${id}`;
 };

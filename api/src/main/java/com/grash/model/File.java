@@ -12,6 +12,7 @@ import org.hibernate.annotations.OnDeleteAction;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +39,20 @@ public class File extends CompanyAudit {
 
     @Schema(description = "Storage path of the thumbnail image")
     private String thumbnailPath;
+
+    @Schema(description = "Optional document title/identifier used to find the document; does not rename the file")
+    @Size(max = 255)
+    private String title;
+
+    @Schema(description = "Optional free-text description of the document")
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Schema(description = "Optional document category (managed by the company)")
+    // Eager on purpose: tiny table, and File entities are serialized in a few legacy places (no lazy proxies).
+    @ManyToOne
+    @JoinColumn(name = "document_category_id")
+    private DocumentCategory category;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @OnDelete(action = OnDeleteAction.CASCADE)
